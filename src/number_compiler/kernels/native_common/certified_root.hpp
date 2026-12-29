@@ -9,6 +9,12 @@
 #include <cstdint>
 
 namespace number_compiler::native::certified_root {
+inline constexpr unsigned max_source_digits = 32U;
+inline constexpr unsigned max_source_radix = 16U;
+inline constexpr unsigned first_refinement_digits = 8U;
+inline constexpr unsigned middle_refinement_digits = 16U;
+constexpr unsigned default_radix = 8U;
+
 struct Context {
     unsigned numerator;
     unsigned denominator;
@@ -24,12 +30,12 @@ struct Context {
     unsigned precision{};
     number_compiler::native::Limbs<2> prefix{};
     number_compiler::native::Limbs<2> remainder{};
-    std::array<std::uint8_t, 32> committed{};
-    unsigned radix{8U};
+    std::array<std::uint8_t, max_source_digits> committed{};
+    unsigned radix{default_radix};
 };
 
 inline bool small_sqrt(Context &context, unsigned value, unsigned &out) {
-    if (value > 255U) {
+    if (value > number_compiler::native::root_u8_max) {
         return false;
     }
     out = number_compiler::native::root_u8(value, context.anchor_trials);
@@ -65,8 +71,8 @@ inline bool subtract_word(const Word &left, const Word &right, Word &out,
                           unsigned &operations) {
     std::uint64_t borrow = 0;
     for (std::size_t index = 0; index < out.size(); ++index) {
-        out[index] = number_compiler::native::subtract(left[index],
-                                                       right[index], borrow);
+        out[index] = number_compiler::native::subtract(
+            {left[index], right[index]}, borrow);
         ++operations;
     }
     return borrow == 0;
@@ -79,7 +85,7 @@ inline bool subtract_word(const Word &left, const Word &right, Word &out,
 // each bounded two-limb comparison.
 inline bool root_digit(Context &context) {
     Word scaled{};
-    if (context.radix < 2U || context.radix > 16U ||
+    if (context.radix < 2U || context.radix > max_source_radix ||
         !multiply_word(context.remainder,
                        static_cast<std::uint64_t>(context.radix) *
                            context.radix,
@@ -89,7 +95,8 @@ inline bool root_digit(Context &context) {
     for (unsigned trial = context.radix; trial > 0U; --trial) {
         const auto digit = trial - 1U;
         ++context.trial_steps;
-        Word polynomial{}, cost{};
+        Word polynomial{};
+        Word cost{};
         if (!multiply_word(context.prefix, 2ULL * context.radix * digit,
                            polynomial, context.limb_ops) ||
             !add_small(polynomial, std::uint64_t{digit} * digit,
@@ -101,7 +108,8 @@ inline bool root_digit(Context &context) {
         if (!no_greater(cost, scaled)) {
             continue;
         }
-        Word remainder{}, prefix{};
+        Word remainder{};
+        Word prefix{};
         if (!subtract_word(scaled, cost, remainder, context.limb_ops) ||
             !multiply_word(context.prefix, context.radix, prefix,
                            context.limb_ops) ||
@@ -119,9 +127,9 @@ inline bool root_digit(Context &context) {
 }
 
 inline bool refine_exact(void *opaque, unsigned target,
-                         std::array<std::uint8_t, 32> &digits) {
+                         std::array<std::uint8_t, max_source_digits> &digits) {
     auto &context = *static_cast<Context *>(opaque);
-    if (target == 0U || target > 32U) {
+    if (target == 0U || target > max_source_digits) {
         return false;
     }
     if (context.precision == 0U) {
@@ -142,8 +150,9 @@ inline bool refine_exact(void *opaque, unsigned target,
 }
 
 inline bool refine(void *opaque, unsigned target,
-                   std::array<std::uint8_t, 32> &digits) {
-    if (target != 8U && target != 16U && target != 32U) {
+                   std::array<std::uint8_t, max_source_digits> &digits) {
+    if (target != first_refinement_digits &&
+        target != middle_refinement_digits && target != max_source_digits) {
         return false;
     }
     return refine_exact(opaque, target, digits);

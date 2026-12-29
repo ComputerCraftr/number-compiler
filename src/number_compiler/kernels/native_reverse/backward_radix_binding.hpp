@@ -8,13 +8,15 @@
 #include <new>
 
 namespace backward_radix_binding {
+namespace source = number_compiler::native::backward_radix;
+constexpr std::size_t arity = 5;
 inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
-    std::array<PyObject *, 5> fields{};
+    std::array<PyObject *, arity> fields{};
     if (PyArg_ParseTuple(args, "OOOOO:backward_radix_band", fields.data(),
                          &fields[1], &fields[2], &fields[3], &fields[4]) == 0) {
         return nullptr;
     }
-    std::array<unsigned long long, 5> value{};
+    std::array<unsigned long long, arity> value{};
     for (std::size_t index = 0; index < value.size(); ++index) {
         if (PyLong_CheckExact(fields[index]) == 0) {
             PyErr_SetString(PyExc_TypeError,
@@ -26,15 +28,14 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
             return nullptr;
         }
     }
-    if (value[1] > 2147483647ULL || value[2] > 36ULL ||
-        value[3] > 9223372036854775807ULL || value[4] > 4096ULL) {
+    if (value[1] > source::max_denominator || value[2] > source::max_radix ||
+        value[3] > source::max_start || value[4] > source::max_digits) {
         Py_RETURN_NONE;
     }
     try {
-        number_compiler::native::backward_radix::Band result;
-        if (!number_compiler::native::backward_radix::issue(
-                value[0], value[1], static_cast<unsigned>(value[2]), value[3],
-                static_cast<unsigned>(value[4]), result)) {
+        source::Band result;
+        if (!source::issue(value[0], value[1], static_cast<unsigned>(value[2]),
+                           value[3], static_cast<unsigned>(value[4]), result)) {
             Py_RETURN_NONE;
         }
         const auto *data =

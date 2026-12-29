@@ -24,7 +24,7 @@ int main() {
                 Limb sum_carry = input;
                 const Limb sum = add(left, right, sum_carry);
                 Limb borrow = input;
-                const Limb difference = subtract(left, right, borrow);
+                const Limb difference = subtract({left, right}, borrow);
                 for (const Limb inlet : values) {
                     Limb product_carry = inlet;
                     const Limb product =

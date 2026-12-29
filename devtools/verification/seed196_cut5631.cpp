@@ -7,6 +7,10 @@
 #include <iostream>
 #include <vector>
 
+constexpr int decimal_radix = 10;
+constexpr int write_failure = 5;
+constexpr int unexpected_failure = 6;
+
 namespace {
 constexpr std::size_t start = 180000;
 constexpr std::size_t ticks = start + (std::size_t{2} * 576 * 4);
@@ -17,8 +21,8 @@ void step(const Digits &word, Digits &next, std::size_t &width) {
     int carry = 0;
     for (std::size_t index = 0; index < width; ++index) {
         const int value = (2 * word[width - 1 - index]) + carry;
-        next[index] = static_cast<char>(value % 10);
-        carry = value / 10;
+        next[index] = static_cast<char>(value % decimal_radix);
+        carry = value / decimal_radix;
     }
     if (carry != 0) {
         next[width++] = static_cast<char>(carry);
@@ -40,10 +44,9 @@ int main(int argc, char **argv) try {
     // At most one new digit per tick.
     Digits word(ticks + 3);
     Digits next(word.size());
-    word[0] = 6;
-    word[1] = 9;
-    word[2] = 1;
-    std::size_t width = 3;
+    constexpr std::array<char, 3> seed{6, 9, 1};
+    std::copy(seed.begin(), seed.end(), word.begin());
+    std::size_t width = seed.size();
     std::array<char, columns> leading{};
     for (std::size_t tick = 0; tick < ticks; ++tick) {
         if (tick >= start) {
@@ -65,14 +68,14 @@ int main(int argc, char **argv) try {
                 trace.write(leading.data(), columns);
             }
             if (!trace) {
-                return 5;
+                return write_failure;
             }
         }
         step(word, next, width);
         word.swap(next);
     }
     trace.close();
-    return trace ? 0 : 5;
+    return trace ? 0 : write_failure;
 } catch (...) {
-    return 6;
+    return unexpected_failure;
 }

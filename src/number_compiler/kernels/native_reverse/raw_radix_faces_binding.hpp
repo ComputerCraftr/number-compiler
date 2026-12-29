@@ -10,10 +10,19 @@
 
 namespace raw_radix_faces_binding {
 inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
-    const char *data = nullptr, *support = nullptr;
-    Py_ssize_t size = 0, support_size = 0;
-    int multiplier = 0, t0 = 0, s0 = 0, n0 = 0, u0 = 0, t1 = 0, s1 = 0, n1 = 0,
-        u1 = 0;
+    const char *data = nullptr;
+    const char *support = nullptr;
+    Py_ssize_t size = 0;
+    Py_ssize_t support_size = 0;
+    int multiplier = 0;
+    int t0 = 0;
+    int s0 = 0;
+    int n0 = 0;
+    int u0 = 0;
+    int t1 = 0;
+    int s1 = 0;
+    int n1 = 0;
+    int u1 = 0;
     unsigned long long cap = 0;
     if (PyArg_ParseTuple(args, "y#y#iiiiiiiiiK", &data, &size, &support,
                          &support_size, &multiplier, &t0, &s0, &n0, &u0, &t1,

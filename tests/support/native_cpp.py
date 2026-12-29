@@ -138,40 +138,11 @@ def run_cpp_control(
     ).stdout
 
 
-def xor_source_constructors(cwd: Path, source: str) -> dict[str, dict[str, Any]]:
-    """Read both exact constructor overloads from a real concatenated Clang stream."""
-    from devtools.clang_carry_compiler import select_xor_declaration
-
-    stream = _clang_stream("xor_rational_query::Source::Source", source=source, cwd=cwd)
-    return {
-        name: select_xor_declaration(
-            stream, "CXXConstructorDecl", "Source", signature=signature
-        )
-        for name, signature in (
-            ("rational_ctor", "void (unsigned int, unsigned int, unsigned int)"),
-            (
-                "root_ctor",
-                "void (unsigned int, unsigned int, unsigned int, unsigned int, RootRefine, void *)",
-            ),
-        )
-    }
-
-
 def xor_entry_capture(
     root: Path, source: str
 ) -> tuple[bytes, dict[str, dict[str, Any]]]:
-    """Share actual source overloads, range constants and whole-digit storage."""
-    from devtools.clang_carry_compiler import select_xor_declaration
+    """Capture declarations together so Clang IDs share one authority."""
+    from devtools.clang_carry_compiler import select_xor_query_namespace
 
-    raw = _clang_stream("xor_rational_query::issue", source=source, cwd=root)
-    entry = {
-        name: select_xor_declaration(raw, "FunctionDecl", name)
-        for name in ("issue", "issue_root")
-    }
-    for name in ("max_band", "max_whole", "max_lower"):
-        entry[name] = clang_ast(f"xor_rational_query::{name}", source=source, cwd=root)
-    entry["set_whole"] = clang_ast(
-        "xor_rational_query::Source::set_whole", source=source, cwd=root
-    )
-    entry.update(xor_source_constructors(root, source))
-    return raw, entry
+    raw = _clang_stream("xor_rational_query", source=source, cwd=root)
+    return raw, select_xor_query_namespace(raw)[0]

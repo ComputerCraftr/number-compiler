@@ -10,7 +10,7 @@ from typing import Any, cast
 
 from devtools.verification.clang_carry_ast import ast_children
 from devtools.verification.clang_carry_join import git_source_bytes
-from devtools.verification.clang_xor_seam import verify_xor_entry_capture
+from devtools.verification.clang_xor_entry import verify_xor_entry_capture
 from devtools.verification.clang_xor_word_hol import authenticated_octal_word_theory
 
 XOR_WHOLE_TEMPLATE = Path("devtools/verification/XOR_Imported_Whole_Loop.thy.in")
@@ -28,11 +28,9 @@ def render_xor_whole_theory(template: str, entry: dict[str, Any]) -> str:
     guard_args = ast_children(guard)
     store = ast_children(actions[0])[1]
     digit_cast = ast_children(ast_children(store)[0])[0]
-    digit_args = ast_children(digit_cast)
-    division = ast_children(actions[1])
-    divisor = division[1]
+    radix = ast_children(entry["octal_radix"])[0]
     size = ast_children(ast_children(entry["max_whole"])[0])[0]
-    literal_nodes = (guard_args[1], digit_args[1], divisor, size)
+    literal_nodes = (guard_args[1], radix, radix, size)
     literals = [node.get("value") for node in literal_nodes]
     if any(not isinstance(value, str) or not value.isdecimal() for value in literals):
         raise ValueError("invalid XOR whole-loop AST literal")

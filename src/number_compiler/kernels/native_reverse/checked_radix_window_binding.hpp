@@ -42,8 +42,10 @@ inline PyObject *marked_fixed_step(PyObject * /*unused*/, PyObject *args) {
     if (PyErr_Occurred() != nullptr) {
         return nullptr;
     }
-    if (radix < 2 || radix > 16 || multiplier < 2 || multiplier >= radix ||
-        width < 1 || width > 63) {
+    constexpr long max_radix = 16;
+    constexpr long max_width = 63;
+    if (radix < 2 || radix > max_radix || multiplier < 2 ||
+        multiplier >= radix || width < 1 || width > max_width) {
         PyErr_SetString(PyExc_ValueError, "invalid marked fixed geometry");
         return nullptr;
     }
@@ -68,29 +70,49 @@ inline PyObject *marked_fixed_step(PyObject * /*unused*/, PyObject *args) {
     return PyLong_FromUnsignedLongLong(reversed * factor);
 }
 
+template <typename T> struct Geometry {
+    T radix;
+    T multiplier;
+    T width;
+    T steps;
+
+    bool admitted() const {
+        constexpr T max_radix = 16;
+        constexpr T max_width = 4098;
+        return radix >= 4 && radix <= max_radix && radix % 2 == 0 &&
+               multiplier >= 2 && multiplier <= radix &&
+               radix % multiplier == 0 && width >= 3 && width <= max_width &&
+               steps >= 1 && steps <= (width - 1) / 2;
+    }
+};
+inline std::size_t zero_prefix(const std::string &window, bool compact) {
+    if (!compact) {
+        return 0;
+    }
+    const auto nonzero = window.find_first_not_of('\0');
+    return nonzero == std::string::npos ? window.size() : nonzero;
+}
+template <typename T>
 inline PyObject *
-emit(number_compiler::native::certified_pi::Word word, long radix,
-     long multiplier, long width, unsigned source_cost = 0,
+emit(number_compiler::native::certified_pi::Word word, Geometry<T> geometry,
+     unsigned source_cost = 0,
      const number_compiler::native::certified_pi::Stats *source_stats = nullptr,
-     unsigned temporal_pairs = 1U, bool compact = false,
-     bool periodic = false) {
+     bool compact = false, bool periodic = false) {
+    const auto [radix, multiplier, width, steps] = geometry;
+    const auto temporal_pairs = static_cast<unsigned>(steps);
     try {
         std::string window(static_cast<std::size_t>(width), '\0');
         number_compiler::native::certified_pi::Stats stats{};
         number_compiler::native::certified_pi::extract_digits(
             word, static_cast<unsigned>(radix),
             std::span<char>(window.data(), window.size()), stats);
-        std::size_t prefix = 0U;
-        if (compact) {
-            const auto nonzero = window.find_first_not_of('\0');
-            prefix = nonzero == std::string::npos ? window.size() : nonzero;
-        }
+        auto prefix = zero_prefix(window, compact);
         std::string cropped = window.substr(prefix);
         periodic_h_response::Work period_work{};
         const bool composed =
             periodic && compact &&
             periodic_h_response::compose(
-                window, prefix, temporal_pairs, static_cast<int>(radix),
+                window, {prefix, temporal_pairs}, static_cast<int>(radix),
                 static_cast<int>(multiplier), cropped, period_work);
         unsigned packed_pairs = period_work.cell_checks;
         if (composed) {
@@ -221,9 +243,8 @@ inline PyObject *call_impl(PyObject *args, bool periodic) {
             return nullptr;
         }
     }
-    if (radix < 4 || radix > 16 || radix % 2 != 0 || multiplier < 2 ||
-        multiplier > radix || radix % multiplier != 0 || width < 3 ||
-        width > 4098 || steps < 1 || steps > (width - 1) / 2) {
+    const Geometry<long> geometry{radix, multiplier, width, steps};
+    if (!geometry.admitted()) {
         PyErr_SetString(PyExc_ValueError, "invalid open H window geometry");
         return nullptr;
     }
@@ -239,8 +260,7 @@ inline PyObject *call_impl(PyObject *args, bool periodic) {
     if (static_cast<std::size_t>(transferred) > sizeof(word)) {
         Py_RETURN_NONE;
     }
-    return emit(word, radix, multiplier, width, 0, nullptr,
-                static_cast<unsigned>(steps), compact_object == Py_True,
+    return emit(word, geometry, 0, nullptr, compact_object == Py_True,
                 periodic);
 }
 inline PyObject *call(PyObject * /*unused*/, PyObject *args) {

@@ -15,6 +15,12 @@
 #include <vector>
 
 namespace causal_add::guard98_detail {
+constexpr int kGuardPairSymbols = 19;
+constexpr int kGuardMemoExtent = 8;
+constexpr int kGuardPropagate = 9;
+constexpr unsigned kGuardHalfWordShift = 32U;
+constexpr unsigned kGuardByteShift = 8U;
+constexpr std::uint64_t kGuardHashFactor = 0x9e3779b97f4a7c15ULL;
 using U = std::uint64_t;
 using I = std::uint32_t;
 using Byte = std::uint8_t;
@@ -48,10 +54,11 @@ struct GuardHash {
     std::size_t operator()(const GuardKey &key) const {
         U hash = U(key.h);
         for (const auto &edge : key.e) {
-            hash = (hash * 0x9e3779b97f4a7c15ULL) ^
-                   ((U(edge.child) << 8U) | (U(edge.a) << 4U) | edge.v);
+            hash = (hash * kGuardHashFactor) ^
+                   ((U(edge.child) << kGuardByteShift) | (U(edge.a) << 4U) |
+                    edge.v);
         }
-        return std::size_t(hash ^ (hash >> 32U));
+        return std::size_t(hash ^ (hash >> kGuardHalfWordShift));
     }
 };
 class Guard {
@@ -74,7 +81,7 @@ class Guard {
     std::vector<I> masks;
     std::unordered_map<GuardKey, I, GuardHash> interned;
     std::unordered_map<U, I> memo;
-    std::vector<std::array<I, 19>> atom;
+    std::vector<std::array<I, kGuardPairSymbols>> atom;
     std::vector<AppendFrame> pending;
 
     static AtomEdge atom_edge(int sum, int branch, bool birth) {
@@ -84,13 +91,18 @@ class Guard {
         }
         const int inlet = static_cast<int>(birth);
         const auto gate =
-            phase::cell(sum, inlet, branch, birth ? 8 + forward : 0);
+            phase::cell({sum, inlet, branch, birth ? 8 + forward : 0});
         return {gate.next, gate.forward, Byte(birth ? gate.high : 0)};
     }
 
     static I symbol_bit(int sum) { return I{1} << unsigned(sum); }
 
-    I prepare_atom(int height, Byte source) {
+    struct AtomInput {
+        int height;
+        Byte source;
+    };
+    I prepare_atom(AtomInput input) {
+        const auto &[height, source] = input;
         // Close the selected root under its two ordered carries before
         // allocating any guard nodes. Each child has strictly lower height.
         std::vector<I> needed(atom.size());
@@ -197,8 +209,8 @@ class Guard {
                 continue;
             }
             const bool birth = frame.output.h % 2 == 0;
-            const auto gate = phase::cell(frame.symbol, edge.a, branch,
-                                          birth ? edge.v + 1 : 0);
+            const auto gate = phase::cell(
+                {frame.symbol, edge.a, branch, birth ? edge.v + 1 : 0});
             frame.output.e[branch] = {
                 0,
                 gate.forward,
@@ -216,7 +228,13 @@ class Guard {
 
     GuardResult::GuardWork work;
 
-    I uniform(I id, int symbol, U count) {
+    struct UniformInput {
+        I id;
+        int symbol;
+        U count;
+    };
+    I uniform(UniformInput input) {
+        auto [id, symbol, count] = input;
         if (terminal(id)) {
             return id;
         }
@@ -243,21 +261,32 @@ class Guard {
         if (terminal(edge.child)) {
             return edge.child;
         }
-        const I child = uniform(
+        const I child = uniform({
             append(edge.child, phase::digit(summary.first, edge.a) + edge.v),
-            summary.one, summary.length - 1);
+            summary.one,
+            summary.length - 1,
+        });
         GuardKey output{old.h, {}};
         for (int branch = 0; branch < 2; ++branch) {
             output.e[branch] = {
                 child,
-                Byte(summary.last > 9),
+                Byte(summary.last > kGuardPropagate),
                 Byte(phase::digit(summary.last, branch)),
             };
         }
         return intern(output);
     }
-    I third(I id, int left_first, int left_second, int first, int last,
-            int right, const diagonal::Summary &summary) {
+    struct ThirdInput {
+        I id;
+        int left_first;
+        int left_second;
+        int first;
+        int last;
+        int right;
+        const diagonal::Summary &summary;
+    };
+    I third(ThirdInput input) {
+        auto [id, left_first, left_second, first, last, right, summary] = input;
         if (terminal(id)) {
             return id;
         }
@@ -276,14 +305,14 @@ class Guard {
             phase::birth(left_first, left_second, carry_zero, inlet_zero).sum);
         next = append(
             next, phase::birth(left_second, first, carry_one, inlet_one).sum);
-        next = uniform(next, summary.three, summary.length - 4);
+        next = uniform({next, summary.three, summary.length - 4});
         GuardKey output{old.h, {}};
         for (int branch = 0; branch < 2; ++branch) {
             const auto value =
                 phase::birth(last, right, int(last > 9), carry(right, branch));
             output.e[branch] = {
                 append(next, value.sum),
-                Byte(carry(right, int(last > 9))),
+                Byte(carry(right, int(last > kGuardPropagate))),
                 Byte(phase::digit(right, branch)),
             };
         }
@@ -324,8 +353,15 @@ class Guard {
                 const int right =
                     phase::quiet(last.sum, penultimate.gt, branch).sum;
                 response.e[branch] = {
-                    third(child, left_first, left_second, core_first, core_last,
-                          right, summary),
+                    third({
+                        child,
+                        left_first,
+                        left_second,
+                        core_first,
+                        core_last,
+                        right,
+                        summary,
+                    }),
                     last.gt,
                     0,
                 };
@@ -336,18 +372,75 @@ class Guard {
         for (int branch = 0; branch < 2; ++branch) {
             output.e[branch] = {
                 child,
-                Byte(summary.last > 9),
+                Byte(summary.last > kGuardPropagate),
                 Byte(phase::digit(summary.last, branch)),
             };
         }
         return intern(output);
     }
 
+    struct ScanInput {
+        I id;
+        const Word &source;
+        std::size_t index;
+        int symbol;
+    };
+    struct ScanResult {
+        std::size_t one_end;
+        std::size_t three_end;
+        int one;
+        diagonal::RollingThree rotation;
+    };
+    ScanResult scan_phase(ScanInput input) {
+        const auto &[id, source, index, symbol] = input;
+        std::size_t scan;
+        std::size_t one_end = index + 1;
+        int one = diagonal::EMPTY;
+        int reset = symbol;
+        for (scan = index + 1; scan < source.size();) {
+            int next = source[scan];
+            ++work.source_reads;
+            int gap = 0;
+            if (next == kGuardPropagate) {
+                if (++scan == source.size()) {
+                    break;
+                }
+                next = source[scan];
+                ++work.source_reads;
+                gap = 1;
+            }
+            const int label = diagonal::links[(
+                (((std::size_t(gap) * 19) + std::size_t(reset)) * 19) +
+                std::size_t(next))];
+            ++work.phase_windows;
+            if (label < 0 || (one != diagonal::EMPTY && one != label)) {
+                break;
+            }
+            one = label;
+            reset = next;
+            one_end = ++scan;
+        }
+        std::size_t three_end = index;
+        diagonal::RollingThree rotation;
+        if (nodes[id].h >= 4) {
+            for (scan = index; scan < source.size(); ++scan) {
+                ++work.source_reads;
+                ++work.phase_windows;
+                if (!rotation.push(source[scan])) {
+                    break;
+                }
+            }
+            if (rotation.label >= 0) {
+                three_end = scan;
+            }
+        }
+        return {one_end, three_end, one, rotation};
+    }
     I flat(I id, const Word &source, std::size_t index, bool fused) {
         while (index < source.size() && !terminal(id)) {
             const int symbol = source[index];
             ++work.source_reads;
-            if (!fused || source.size() - index < 8) {
+            if (!fused || source.size() - index < kGuardMemoExtent) {
                 id = append(id, symbol);
                 ++index;
                 continue;
@@ -357,57 +450,20 @@ class Guard {
                 ++scan;
                 ++work.source_reads;
             }
-            if (scan - index >= 8) {
-                id = uniform(id, symbol, scan - index);
+            if (scan - index >= kGuardMemoExtent) {
+                id = uniform({id, symbol, scan - index});
                 index = scan;
                 continue;
             }
-            if (symbol == 9) {
+            if (symbol == kGuardPropagate) {
                 id = append(id, symbol);
                 ++index;
                 continue;
             }
-            std::size_t one_end = index + 1;
-            int one = diagonal::EMPTY, reset = symbol;
-            for (scan = index + 1; scan < source.size();) {
-                int next = source[scan];
-                ++work.source_reads;
-                int gap = 0;
-                if (next == 9) {
-                    if (++scan == source.size()) {
-                        break;
-                    }
-                    next = source[scan];
-                    ++work.source_reads;
-                    gap = 1;
-                }
-                const int label = diagonal::links[(
-                    (((std::size_t(gap) * 19) + std::size_t(reset)) * 19) +
-                    std::size_t(next))];
-                ++work.phase_windows;
-                if (label < 0 || (one != diagonal::EMPTY && one != label)) {
-                    break;
-                }
-                one = label;
-                reset = next;
-                one_end = ++scan;
-            }
-            std::size_t three_end = index;
-            diagonal::RollingThree rotation;
-            if (nodes[id].h >= 4) {
-                for (scan = index; scan < source.size(); ++scan) {
-                    ++work.source_reads;
-                    ++work.phase_windows;
-                    if (!rotation.push(source[scan])) {
-                        break;
-                    }
-                }
-                if (rotation.label >= 0) {
-                    three_end = scan;
-                }
-            }
+            const auto [one_end, three_end, one, rotation] =
+                scan_phase({id, source, index, symbol});
             const std::size_t end = std::max(one_end, three_end);
-            if (end - index >= 8) {
+            if (end - index >= kGuardMemoExtent) {
                 diagonal::Summary best;
                 best.length = end - index;
                 best.first = symbol;
@@ -441,73 +497,108 @@ class Guard {
     GuardResult profile(const Word &source, int height, bool fused) {
         ++work.source_reads;
         const I result =
-            flat(prepare_atom(height, source.front()), source, 1, fused);
+            flat(prepare_atom({height, source.front()}), source, 1, fused);
         return {mask(result), nodes.size(), memo.size(), work};
     }
 
-    GuardResult grammar(const Word &prefix,
-                        const std::vector<GrammarNode> &program,
-                        const Word &suffix, int height) {
+    struct GrammarBlock {
+        diagonal::Summary summary;
+        int constant;
+        I left, right;
+    };
+    void grammar_charge() {
+        require(nodes.size() + memo.size() + pending.size() < cap,
+                "conditional guard quotient budget exceeded");
+        --cap;
+    }
+    struct GrammarBuildInput {
+        const std::vector<GrammarNode> &program;
+        std::vector<GrammarBlock> &blocks;
+        std::unordered_map<U, I> &cats;
+        std::array<I, kGuardPairSymbols> &leaves;
+        std::vector<I> &roots;
+    };
+    struct GrammarCatInput {
+        I left;
+        I right;
+        std::vector<GrammarBlock> &blocks;
+        std::unordered_map<U, I> &cats;
+    };
+    I grammar_cat(GrammarCatInput input) {
+        const auto &[left, right, blocks, cats] = input;
         constexpr I empty = std::numeric_limits<I>::max();
-        struct Block {
-            diagonal::Summary summary;
-            int constant;
-            I left, right;
-        };
-        std::vector<Block> blocks;
-        std::unordered_map<U, I> cats, actions;
-        std::array<I, 19> leaves;
-        leaves.fill(empty);
-        const auto charge = [&] {
-            require(nodes.size() + memo.size() + pending.size() < cap,
-                    "conditional guard quotient budget exceeded");
-            --cap;
-        };
-        require(program.size() < cap,
-                "conditional guard quotient budget exceeded");
-        cap -= program.size();
-        require(nodes.size() + memo.size() + pending.size() <= cap,
-                "conditional guard quotient budget exceeded");
-        const auto cat = [&](I left, I right) -> I {
-            if (left == empty) {
-                return right;
-            }
-            if (right == empty) {
-                return left;
-            }
-            const U key = (U(left) << 32U) | right;
-            const auto found = cats.find(key);
-            if (found != cats.end()) {
-                return found->second;
-            }
-            const auto &first = blocks[left];
-            const auto &second = blocks[right];
+        if (left == empty) {
+            return right;
+        }
+        if (right == empty) {
+            return left;
+        }
+        const U key = (U(left) << 32U) | right;
+        const auto found = cats.find(key);
+        if (found != cats.end()) {
+            return found->second;
+        }
+        const auto &first = blocks[left];
+        const auto &second = blocks[right];
+        constexpr U extent_limit = std::numeric_limits<U>::max() / 2;
+        require(second.summary.length <= extent_limit &&
+                    first.summary.length <=
+                        extent_limit - second.summary.length,
+                "repeated phase extent overflow");
+        const auto summary = diagonal::join(first.summary, second.summary);
+        const int constant =
+            first.constant == second.constant ? first.constant : -1;
+        grammar_charge();
+        const I id = I(blocks.size());
+        blocks.push_back({summary, constant, left, right});
+        cats.emplace(key, id);
+        ++work.summary_joins;
+        ++work.grammar_nodes;
+        return id;
+    }
+    struct RepeatInput {
+        I base;
+        U repetitions;
+        std::vector<GrammarBlock> &blocks;
+        std::unordered_map<U, I> &cats;
+    };
+    I grammar_repeat(RepeatInput input) {
+        auto &blocks = input.blocks;
+        auto &cats = input.cats;
+        constexpr I empty = std::numeric_limits<I>::max();
+        I base = input.base;
+        U repetitions = input.repetitions;
+        I id = empty;
+        if (base != empty) {
             constexpr U extent_limit = std::numeric_limits<U>::max() / 2;
-            require(second.summary.length <= extent_limit &&
-                        first.summary.length <=
-                            extent_limit - second.summary.length,
+            require(blocks[base].summary.length == 0 ||
+                        repetitions <=
+                            extent_limit / blocks[base].summary.length,
                     "repeated phase extent overflow");
-            const auto summary = diagonal::join(first.summary, second.summary);
-            const int constant =
-                first.constant == second.constant ? first.constant : -1;
-            charge();
-            const I id = I(blocks.size());
-            blocks.push_back({summary, constant, left, right});
-            cats.emplace(key, id);
-            ++work.summary_joins;
-            ++work.grammar_nodes;
-            return id;
-        };
-        std::vector<I> roots;
+            while (repetitions != 0U) {
+                if ((repetitions & 1U) != 0U) {
+                    id = grammar_cat({id, base, blocks, cats});
+                }
+                repetitions >>= 1U;
+                if (repetitions != 0U) {
+                    base = grammar_cat({base, base, blocks, cats});
+                }
+            }
+        }
+        return id;
+    }
+    void grammar_build(GrammarBuildInput input) {
+        const auto &[program, blocks, cats, leaves, roots] = input;
+        constexpr I empty = std::numeric_limits<I>::max();
         roots.reserve(program.size());
         for (const auto &node : program) {
             I id = empty;
             if (node.kind == 0) {
-                require(node.first < 19 && node.second == 0,
+                require(node.first < kGuardPairSymbols && node.second == 0,
                         "invalid phase grammar terminal");
                 id = leaves[std::size_t(node.first)];
                 if (id == empty) {
-                    charge();
+                    grammar_charge();
                     id = I(blocks.size());
                     leaves[std::size_t(node.first)] = id;
                     blocks.push_back({
@@ -522,37 +613,39 @@ class Guard {
             } else if (node.kind == 1) {
                 require(node.first < roots.size() && node.second < roots.size(),
                         "invalid phase grammar child");
-                id = cat(roots[std::size_t(node.first)],
-                         roots[std::size_t(node.second)]);
+                id = grammar_cat({
+                    roots[std::size_t(node.first)],
+                    roots[std::size_t(node.second)],
+                    blocks,
+                    cats,
+                });
             } else if (node.kind == 2) {
                 require(node.first < roots.size(),
                         "invalid phase grammar child");
-                I base = roots[std::size_t(node.first)];
-                U repetitions = node.second;
-                if (base != empty) {
-                    constexpr U extent_limit =
-                        std::numeric_limits<U>::max() / 2;
-                    require(blocks[base].summary.length == 0 ||
-                                repetitions <=
-                                    extent_limit / blocks[base].summary.length,
-                            "repeated phase extent overflow");
-                    while (repetitions != 0U) {
-                        if ((repetitions & 1U) != 0U) {
-                            id = cat(id, base);
-                        }
-                        repetitions >>= 1U;
-                        if (repetitions != 0U) {
-                            base = cat(base, base);
-                        }
-                    }
-                }
+                id = grammar_repeat({
+                    roots[std::size_t(node.first)],
+                    node.second,
+                    blocks,
+                    cats,
+                });
             } else {
                 throw std::runtime_error("invalid phase grammar opcode");
             }
             roots.push_back(id);
         }
-        ++work.source_reads;
-        I result = flat(prepare_atom(height, prefix.front()), prefix, 1, true);
+    }
+    struct GrammarEvalInput {
+        const std::vector<GrammarBlock> &blocks;
+        const std::vector<I> &roots;
+        std::unordered_map<U, I> &actions;
+        I result;
+    };
+    I grammar_evaluate(GrammarEvalInput input) {
+        const auto &blocks = input.blocks;
+        const auto &roots = input.roots;
+        auto &actions = input.actions;
+        I result = input.result;
+        constexpr I empty = std::numeric_limits<I>::max();
         struct Task {
             I input, node;
             int stage;
@@ -578,8 +671,11 @@ class Guard {
                     continue;
                 }
                 if (block.constant >= 0) {
-                    result = uniform(task.input, block.constant,
-                                     block.summary.length);
+                    result = uniform({
+                        task.input,
+                        block.constant,
+                        block.summary.length,
+                    });
                 } else if (nodes[task.input].h >= 4 &&
                            block.summary.triple_ready()) {
                     result = fuse_three(task.input, block.summary);
@@ -595,17 +691,39 @@ class Guard {
                 stack.push_back({result, block.right, 0});
                 continue;
             }
-            charge();
+            grammar_charge();
             actions.emplace(key, result);
             ++work.grammar_appends;
             stack.pop_back();
         }
+        return result;
+    }
+    GuardResult grammar(const Word &prefix,
+                        const std::vector<GrammarNode> &program,
+                        const Word &suffix, int height) {
+        constexpr I empty = std::numeric_limits<I>::max();
+        std::vector<GrammarBlock> blocks;
+        std::unordered_map<U, I> cats;
+        std::unordered_map<U, I> actions;
+        std::array<I, kGuardPairSymbols> leaves;
+        leaves.fill(empty);
+        require(program.size() < cap,
+                "conditional guard quotient budget exceeded");
+        cap -= program.size();
+        require(nodes.size() + memo.size() + pending.size() <= cap,
+                "conditional guard quotient budget exceeded");
+        std::vector<I> roots;
+        grammar_build({program, blocks, cats, leaves, roots});
+        ++work.source_reads;
+        I result =
+            flat(prepare_atom({height, prefix.front()}), prefix, 1, true);
+        result = grammar_evaluate({blocks, roots, actions, result});
         result = flat(result, suffix, 0, true);
         return {mask(result), nodes.size(), memo.size(), work};
     }
 
     GuardResult query(const Word &source, int height) {
-        I id = prepare_atom(height, source.front());
+        I id = prepare_atom({height, source.front()});
         for (std::size_t index = 1; index < source.size() && !terminal(id);
              ++index) {
             id = append(id, source[index]);

@@ -1,11 +1,13 @@
 """The production XOR join refuses changed guard order and seam wiring."""
 
 import copy
+import json
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 
+from devtools.clang_carry_compiler import select_xor_query_namespace
 from devtools.verification.clang_xor_seam import verify_xor_seam
 from tests.support.native_cpp import clang_ast
 
@@ -39,25 +41,37 @@ def _narrow(comparison: dict[str, Any]) -> None:
 def test_actual_xor_seam_and_mutations() -> None:
     root = Path(__file__).resolve().parents[2]
     source = (root / _QUERY).read_bytes()
-    issue = clang_ast("xor_rational_query::issue_source", source=_QUERY, cwd=root)
-    band = clang_ast("xor_rational_query::Source::band", source=_QUERY, cwd=root)
-    verify_xor_seam(issue, band, source)
+    namespace = clang_ast("xor_rational_query", source=_QUERY, cwd=root)
+    seam = select_xor_query_namespace(json.dumps(namespace).encode())[1]
 
-    for index in (15, 16):
-        changed = copy.deepcopy(issue)
-        _body(changed)[index]["inner"][1]["inner"][0]["name"] = "width"
+    def verify(value: dict[str, Any], text: bytes = source) -> None:
+        verify_xor_seam(
+            value["issue"],
+            value["band"],
+            text,
+            resolve=value["resolve"],
+            selected=value["selected"],
+            populate=value["populate"],
+            projection=value["projection"],
+            query_type=value["query_type"],
+            band_type=value["band_type"],
+            read_state=value["read_state"],
+        )
+
+    verify(seam)
+    for index in (16, 17):
+        changed = copy.deepcopy(seam)
+        _body(changed["issue"])[index]["inner"][1]["inner"][0]["name"] = "width"
         with pytest.raises(ValueError, match="counter assignment"):
-            verify_xor_seam(changed, band, source)
-
-    changed = copy.deepcopy(issue)
-    statements = _body(changed)
-    statements[15], statements[16] = statements[16], statements[15]
+            verify(changed)
+    changed = copy.deepcopy(seam)
+    statements = _body(changed["issue"])
+    statements[16], statements[17] = statements[17], statements[16]
     with pytest.raises(ValueError, match="counter assignment"):
-        verify_xor_seam(changed, band, source)
-
+        verify(changed)
     for mutation in ("inverted", "narrowed", "signed", "wrong-port"):
-        changed = copy.deepcopy(issue)
-        comparison = _body(changed)[12]["inner"][2]["inner"][4]["inner"][0]
+        changed = copy.deepcopy(seam)
+        comparison = _body(changed["issue"])[13]["inner"][2]["inner"][5]["inner"][0]
         if mutation == "inverted":
             comparison["opcode"] = "=="
         elif mutation == "narrowed":
@@ -66,64 +80,102 @@ def test_actual_xor_seam_and_mutations() -> None:
             comparison["inner"][1]["type"]["qualType"] = "int"
         else:
             comparison["inner"][1]["inner"][0]["name"] = "outlet"
-        with pytest.raises(ValueError, match="comparison"):
-            verify_xor_seam(changed, band, source)
-
-    changed = copy.deepcopy(issue)
-    branch = _body(changed)[12]["inner"][2]["inner"]
-    branch[4], branch[5] = branch[5], branch[4]
+        with pytest.raises(ValueError):
+            verify(changed)
+    changed = copy.deepcopy(seam)
+    branch = _body(changed["issue"])[13]["inner"][2]["inner"]
+    branch[5], branch[6] = branch[6], branch[5]
     with pytest.raises(ValueError, match="order"):
-        verify_xor_seam(changed, band, source)
-
-    changed = copy.deepcopy(issue)
-    _body(changed)[10]["inner"][0]["inner"][0]["inner"][1]["value"] = "11"
-    with pytest.raises(ValueError, match="projection bound"):
-        verify_xor_seam(changed, band, source)
-
-    changed = copy.deepcopy(issue)
-    selected = _body(changed)[12]["inner"][2]["inner"][3]["inner"][0]["inner"][0][
-        "inner"
-    ][0]
-    selected["inner"][1], selected["inner"][2] = (
-        selected["inner"][2],
-        selected["inner"][1],
+        verify(changed)
+    changed = copy.deepcopy(seam)
+    changed["projection"]["inner"][0]["value"] = "11"
+    with pytest.raises(ValueError, match="projection"):
+        verify(changed)
+    changed = copy.deepcopy(seam)
+    row = _body(changed["issue"])[13]["inner"][2]["inner"][4]
+    call = row["inner"][0]["inner"][0]["inner"][0]
+    call["inner"][1], call["inner"][2] = call["inner"][2], call["inner"][1]
+    with pytest.raises(ValueError, match="arguments"):
+        verify(changed)
+    changed = copy.deepcopy(seam)
+    _body(changed["resolve"])[6]["inner"][-1]["inner"][8]["inner"][0]["opcode"] = "!="
+    with pytest.raises(ValueError):
+        verify(changed)
+    changed = copy.deepcopy(seam)
+    _body(changed["resolve"])[7]["inner"][0]["inner"][0]["referencedDecl"]["id"] = (
+        "foreign"
     )
-    with pytest.raises(ValueError, match="seam arguments"):
-        verify_xor_seam(changed, band, source)
-
-    changed_band = copy.deepcopy(band)
-    scan = _body(changed_band)[11]["inner"][-1]["inner"]
-    scan[8]["inner"][0]["opcode"] = "!="
-    with pytest.raises(ValueError, match="operator changed"):
-        verify_xor_seam(issue, changed_band, source)
-
-    changed_band = copy.deepcopy(band)
-    _body(changed_band)[12]["inner"][0]["opcode"] = "+"
-    with pytest.raises(ValueError, match="unresolved carry"):
-        verify_xor_seam(issue, changed_band, source)
-
-    changed_band = copy.deepcopy(band)
-    loop = _body(changed_band)[15]["inner"][-1]["inner"]
-    loop[4]["opcode"] = "+="
+    with pytest.raises(ValueError, match="unresolved"):
+        verify(changed)
+    changed = copy.deepcopy(seam)
+    loop = _body(changed["selected"])[1]["inner"][-1]["inner"]
+    loop[5]["opcode"] = "+="
     with pytest.raises(ValueError, match="carry update"):
-        verify_xor_seam(issue, changed_band, source)
-
+        verify(changed)
+    changed = copy.deepcopy(seam)
+    _body(changed["band"])[9]["inner"][0]["inner"][0]["inner"][0]["inner"][0][
+        "referencedMemberDecl"
+    ] = "foreign"
+    with pytest.raises(ValueError, match="helper target"):
+        verify(changed)
+    changed = copy.deepcopy(seam)
+    _body(changed["issue"])[1]["inner"][0]["inner"][0]["inner"][0][
+        "referencedMemberDecl"
+    ] = "foreign"
+    with pytest.raises(ValueError, match="band call"):
+        verify(changed)
+    changed = copy.deepcopy(seam)
+    constructor = _body(changed["issue"])[0]["inner"][0]["inner"][0]
+    constructor["ctorType"]["qualType"] = "void (SourceQuery &)"
+    with pytest.raises(ValueError, match="request source"):
+        verify(changed)
+    changed = copy.deepcopy(seam)
+    binding = _body(changed["issue"])[0]["inner"][0]["inner"][1]["inner"][0]
+    binding["referencedMemberDecl"] = "foreign"
+    with pytest.raises(ValueError, match="request field"):
+        verify(changed)
+    changed = copy.deepcopy(seam)
+    request = _body(changed["issue"])[1]["inner"][0]["inner"][0]["inner"][1]
+    request["inner"][0]["value"] = "1"
+    with pytest.raises(ValueError, match="coordinates"):
+        verify(changed)
+    changed = copy.deepcopy(seam)
+    width = _body(changed["issue"])[3]["inner"][0]["inner"][0]["inner"][1]["inner"][0]
+    width["inner"][0]["type"]["qualType"] = "short"
+    with pytest.raises(ValueError, match="coordinates"):
+        verify(changed)
     with pytest.raises(ValueError, match="qualification"):
-        verify_xor_seam(
-            issue,
-            band,
-            source.replace(b"octal_word::selected", b"wrong_word::selected"),
-        )
+        verify(seam, source.replace(b"octal_word::selected", b"wrong_word::selected"))
 
 
 def test_entry_capture_actual_declarations_and_mutations() -> None:
-    from devtools.clang_carry_compiler import select_xor_declaration
-    from devtools.verification.clang_xor_seam import verify_xor_entry_capture
+    from devtools.clang_carry_compiler import (
+        select_xor_declaration,
+    )
+    from devtools.verification.clang_xor_entry import verify_xor_entry_capture
     from tests.support.native_cpp import xor_entry_capture
 
     root = Path(__file__).resolve().parents[2]
     raw, entry = xor_entry_capture(root, _QUERY)
     verify_xor_entry_capture(entry)
+    namespace = json.loads(raw)
+    selected = next(
+        node
+        for node in namespace["inner"]
+        if node.get("kind") == "FunctionDecl" and node.get("name") == "issue"
+    )
+    selected["loc"]["file"] = "/tmp/foreign.hpp"
+    with pytest.raises(ValueError, match="outside namespace"):
+        select_xor_query_namespace(json.dumps(namespace).encode())
+    namespace = json.loads(raw)
+    selected = next(
+        node
+        for node in namespace["inner"]
+        if node.get("kind") == "FunctionDecl" and node.get("name") == "issue"
+    )
+    selected["loc"]["offset"] = namespace["range"]["end"]["offset"] + 1
+    with pytest.raises(ValueError, match="outside namespace"):
+        select_xor_query_namespace(json.dumps(namespace).encode())
     with pytest.raises(ValueError, match="expected one"):
         select_xor_declaration(raw, "FunctionDecl", "missing")
     changed = copy.deepcopy(entry)
@@ -137,14 +189,19 @@ def test_entry_capture_actual_declarations_and_mutations() -> None:
 
     changed = copy.deepcopy(entry)
     args = _body(changed["issue_root"])[-1]["inner"][0]["inner"]
-    args[2], args[3] = args[3], args[2]
+    args[2]["inner"][0], args[2]["inner"][1] = (
+        args[2]["inner"][1],
+        args[2]["inner"][0],
+    )
     with pytest.raises(ValueError, match="call argument changed"):
         verify_xor_entry_capture(changed)
 
     for slot in (4, 5):
         changed = copy.deepcopy(entry)
         ctor = _body(changed["issue_root"])[1]["inner"][0]["inner"][0]
-        ctor["inner"][slot]["inner"][0]["referencedDecl"]["id"] = "foreign"
+        ctor["inner"][0]["inner"][0]["inner"][slot]["inner"][0]["referencedDecl"][
+            "id"
+        ] = "foreign"
         with pytest.raises(ValueError, match="source input changed"):
             verify_xor_entry_capture(changed)
 
@@ -174,16 +231,41 @@ def test_entry_capture_actual_declarations_and_mutations() -> None:
         verify_xor_entry_capture(changed)
 
     changed = copy.deepcopy(entry)
+    changed["selected_word_digits"]["inner"][0]["value"] = "21"
+    with pytest.raises(ValueError, match="constant changed"):
+        verify_xor_entry_capture(changed)
+    changed = copy.deepcopy(entry)
     pending = [_body(changed["issue_root"])[0]["inner"][0]]
     while pending:
         node = pending.pop()
-        if node.get("kind") == "IntegerLiteral" and node.get("value") == "20":
-            node["value"] = "21"
+        if (
+            node.get("kind") == "DeclRefExpr"
+            and node.get("referencedDecl", {}).get("name") == "selected_word_digits"
+        ):
+            node["referencedDecl"]["id"] = "foreign"
             break
         pending.extend(node.get("inner", []))
     else:
-        raise AssertionError("missing high bound control")
-    with pytest.raises(ValueError, match="entry guard changed"):
+        raise AssertionError("missing constant identity control")
+    with pytest.raises(ValueError, match="guard reference changed"):
+        verify_xor_entry_capture(changed)
+    changed = copy.deepcopy(entry)
+    fields = [
+        node
+        for node in changed["SourceQuery"]["inner"]
+        if node.get("kind") == "FieldDecl"
+    ]
+    fields[0]["name"], fields[1]["name"] = fields[1]["name"], fields[0]["name"]
+    with pytest.raises(ValueError, match="aggregate fields changed"):
+        verify_xor_entry_capture(changed)
+    changed = copy.deepcopy(entry)
+    init = next(
+        node
+        for node in changed["root_ctor"]["inner"]
+        if node.get("anyInit", {}).get("name") == "root_refine_"
+    )
+    init["inner"][0]["inner"][0]["referencedMemberDecl"] = "foreign"
+    with pytest.raises(ValueError, match="initializer input changed"):
         verify_xor_entry_capture(changed)
 
     changed = copy.deepcopy(entry)

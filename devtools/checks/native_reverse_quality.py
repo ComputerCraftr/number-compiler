@@ -19,7 +19,12 @@ from number_compiler.kernels._native_build import (
     NATIVE_HEADER_SUFFIXES,
     NATIVE_SOURCE_SUFFIXES,
 )
+from verified_tooling.build_policy.clang_format import format_preset
 
+FORMAT_STYLE = f"--style=file:{format_preset('llvm80')}"
+TIDY_CONFIG = (
+    f"--config-file={format_preset().with_name('.clang-tidy').resolve(strict=True)}"
+)
 _FORMAT_OFF = re.compile(r"(?:/\*|//)\s*clang-format\s+off\b")
 _PYTHON_UMBRELLA_INCLUDE = re.compile(
     r'^([ \t]*#[ \t]*include[ \t]+"[^"\n]+")[ \t]*(?://[^\n]*)?$', re.MULTILINE
@@ -216,7 +221,7 @@ def verify_format_coverage(formatter: str, sources: list[Path]) -> None:
         if _FORMAT_OFF.search(source.read_text(encoding="utf-8")):
             raise ValueError(f"clang-format is disabled in {source}")
         config = subprocess.run(
-            (formatter, "--dump-config", f"--assume-filename={source}"),
+            (formatter, FORMAT_STYLE, "--dump-config", f"--assume-filename={source}"),
             capture_output=True,
             text=True,
             check=True,
@@ -326,7 +331,7 @@ def verify_include_cleaner(tidy: str, common: list[str], directory: Path) -> Non
         result = subprocess.run(
             (
                 tidy,
-                f"--config-file={Path('.clang-tidy').resolve()}",
+                TIDY_CONFIG,
                 "--warnings-as-errors=*",
                 str(source),
                 "--",
@@ -452,6 +457,7 @@ def _verify_public_header_controls(
         result = subprocess.run(
             (
                 tidy,
+                TIDY_CONFIG,
                 f"--vfsoverlay={overlay}",
                 "--checks=-*,misc-include-cleaner",
                 "--warnings-as-errors=*",
@@ -548,7 +554,7 @@ def _verify_identifier_length(tidy: str, common: list[str], directory: Path) -> 
         result = subprocess.run(
             (
                 tidy,
-                f"--config-file={Path('.clang-tidy').resolve()}",
+                TIDY_CONFIG,
                 "--checks=-*,readability-identifier-length",
                 "--warnings-as-errors=*",
                 str(source),
@@ -585,7 +591,7 @@ def quality_commands(
     overlay: Path,
 ) -> list[tuple[str, tuple[str, ...]]]:
     owners = header_owners(clang, contexts, headers)
-    tidy_command = (tidy, f"--vfsoverlay={overlay}")
+    tidy_command = (tidy, TIDY_CONFIG, f"--vfsoverlay={overlay}")
     commands: list[tuple[str, tuple[str, ...]]] = []
     for number, (unit, options) in enumerate(contexts):
         for compiler_number, compiler in enumerate(compilers):
@@ -622,7 +628,6 @@ def quality_commands(
                     f"header-{number:04d}",
                     (
                         *tidy_command,
-                        "--config-file=" + str(Path(".clang-tidy").resolve()),
                         str(header),
                         "--",
                         *options,
@@ -763,14 +768,22 @@ def main() -> int:
     clang_tidy = str(tools / "clang-tidy") if tools else shutil.which("clang-tidy")
     try:
         units, headers = tracked_sources()
-        if options.format_only:
+        passed = False
+        if not options.write_compilation_database:
             if not clang_format:
                 raise ValueError("clang-format is required")
+            format_command = (
+                clang_format,
+                FORMAT_STYLE,
+                "--dry-run",
+                "--Werror",
+                *map(str, units + headers),
+            )
             verify_format_coverage(clang_format, units + headers)
-            return subprocess.run(
-                (clang_format, "--dry-run", "--Werror", *map(str, units + headers)),
-                check=False,
-            ).returncode
+            formatting = subprocess.run(format_command, check=False)
+            passed = formatting.returncode == 0
+            if options.format_only:
+                return formatting.returncode
         if not clang:
             raise ValueError("clang++ is required for C++ and clang-tidy checks")
         compile_options = _compile_options()
@@ -778,13 +791,8 @@ def main() -> int:
         if options.write_compilation_database:
             _write_compile_commands(contexts, clang)
             return 0
-        if not clang_format or not clang_tidy:
-            raise ValueError("clang-format and clang-tidy are required")
-        verify_format_coverage(clang_format, units + headers)
-        formatting = subprocess.run(
-            (clang_format, "--dry-run", "--Werror", *map(str, units + headers)),
-            check=False,
-        )
+        if not clang_tidy:
+            raise ValueError("clang-tidy is required")
         compilers = [clang]
         if options.linux_compiler and options.linux_compiler != clang:
             compilers.append(options.linux_compiler)
@@ -796,8 +804,7 @@ def main() -> int:
                     for compiler in compilers
                 }
             )
-        subprocess.run((clang_tidy, "--verify-config"), check=True)
-        passed = formatting.returncode == 0
+        subprocess.run((clang_tidy, TIDY_CONFIG, "--verify-config"), check=True)
         from devtools.checks.release_workers import worker_scratch
 
         with worker_scratch(Path.cwd()) as scratch:

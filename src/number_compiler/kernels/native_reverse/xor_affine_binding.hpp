@@ -10,15 +10,23 @@
 #include <exception>
 
 namespace xor_affine_binding {
+namespace affine_root = number_compiler::native::certified_affine_root;
+constexpr std::size_t kFieldCount = 7;
+constexpr std::size_t kWorkField = 5;
+constexpr std::size_t kMultiplierField = 6;
+constexpr unsigned long kMaximumHigh = 20U;
+constexpr unsigned long kMaximumFraction = 24U;
+constexpr unsigned long kMinimumWork = 8U;
+constexpr unsigned long kMaximumWork = 512U;
 template <auto build_bands, auto translate_error>
 PyObject *call(PyObject * /*unused*/, PyObject *args) {
-    std::array<PyObject *, 7> fields{};
+    std::array<PyObject *, kFieldCount> fields{};
     if (PyArg_ParseTuple(args, "OOOOOOO:xor_affine_query_action", fields.data(),
                          &fields[1], &fields[2], &fields[3], &fields[4],
-                         &fields[5], &fields[6]) == 0) {
+                         &fields[kWorkField], &fields[kMultiplierField]) == 0) {
         return nullptr;
     }
-    std::array<unsigned long, 7> values{};
+    std::array<unsigned long, kFieldCount> values{};
     for (std::size_t index = 0; index < values.size(); ++index) {
         if (PyLong_CheckExact(fields[index]) == 0) {
             PyErr_SetString(PyExc_TypeError,
@@ -30,33 +38,44 @@ PyObject *call(PyObject * /*unused*/, PyObject *args) {
             return nullptr;
         }
     }
-    const auto offset = values[0], radicand = values[1], divisor = values[2];
-    if (values[3] == 0U || values[3] > 20U || values[4] == 0U ||
-        values[4] > 24U || values[5] < 8U || values[5] > 512U ||
-        (values[6] != 2U && values[6] != 3U)) {
+    const auto offset = values[0];
+    const auto radicand = values[1];
+    const auto divisor = values[2];
+    if (values[3] == 0U || values[3] > kMaximumHigh || values[4] == 0U ||
+        values[4] > kMaximumFraction || values[kWorkField] < kMinimumWork ||
+        values[kWorkField] > kMaximumWork ||
+        (values[kMultiplierField] != 2U && values[kMultiplierField] != 3U)) {
         Py_RETURN_NONE;
     }
-    using namespace number_compiler::native;
-    certified_affine_root::Context context{};
-    if (!certified_affine_root::initialize(context, offset, radicand, divisor,
-                                           8U)) {
+    affine_root::Context context{};
+    if (!affine_root::initialize(context, offset, radicand, divisor,
+                                 kMinimumWork)) {
         Py_RETURN_NONE;
     }
     const auto whole = context.whole;
     std::array<std::uint8_t, xor_rational_query::max_digits> digits{};
-    if (!certified_affine_root::refine(&context, 0U, digits)) {
+    if (!affine_root::refine(&context, 0U, digits)) {
         Py_RETURN_NONE;
     }
-    xor_rational_query::Source source(
-        static_cast<unsigned>(values[6]), whole, certified_affine_root::refine,
-        &context, context.source_cost, certified_affine_root::cost);
+    xor_rational_query::Source source(xor_rational_query::ExternalInput{
+        static_cast<unsigned>(values[kMultiplierField]),
+        whole,
+        affine_root::refine,
+        &context,
+        context.source_cost,
+        affine_root::cost,
+    });
     xor_rational_query::Proposal proposal;
     try {
         if (!xor_rational_query::issue_source(
-                source, static_cast<unsigned>(values[3]),
-                static_cast<unsigned>(values[4]),
-                static_cast<unsigned>(values[5]),
-                static_cast<unsigned>(values[6]), proposal)) {
+                source,
+                {
+                    static_cast<unsigned>(values[3]),
+                    static_cast<unsigned>(values[4]),
+                    static_cast<unsigned>(values[kWorkField]),
+                    static_cast<unsigned>(values[kMultiplierField]),
+                },
+                proposal)) {
             Py_RETURN_NONE;
         }
         PyObject *bands = build_bands(proposal);

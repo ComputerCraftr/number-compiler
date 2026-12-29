@@ -16,9 +16,13 @@ struct Work {
     unsigned cropped_digits{};
 };
 
-inline bool compose(const std::string &window, std::size_t prefix,
-                    unsigned pairs, int radix, int multiplier,
-                    std::string &cropped, Work &work) {
+struct Aperture {
+    std::size_t prefix;
+    unsigned pairs;
+};
+inline bool compose(const std::string &window, Aperture aperture, int radix,
+                    int multiplier, std::string &cropped, Work &work) {
+    const auto [prefix, pairs] = aperture;
     work.prefix_scans =
         static_cast<unsigned>(prefix + (prefix < window.size() ? 1U : 0U));
     const auto length = cropped.size();

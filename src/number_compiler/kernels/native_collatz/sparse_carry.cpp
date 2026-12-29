@@ -28,18 +28,22 @@ bool word(PyObject *object, std::uint32_t &value) {
     return true;
 }
 
-PyObject *first_sparse_phase([[maybe_unused]] PyObject *module,
-                             PyObject *args) {
+PyObject *first_sparse_phase(PyObject * /*module*/, PyObject *args) {
     PyObject *source_arg = nullptr;
     PyObject *cuts_arg = nullptr;
     PyObject *step3_arg = nullptr;
     PyObject *step5_arg = nullptr;
     PyObject *limit_arg = nullptr;
-    if (PyArg_UnpackTuple(args, "first_sparse_phase", 5, 5, &source_arg,
+    constexpr Py_ssize_t arity = 5;
+    if (PyArg_UnpackTuple(args, "first_sparse_phase", arity, arity, &source_arg,
                           &cuts_arg, &step3_arg, &step5_arg, &limit_arg) == 0) {
         return nullptr;
     }
-    std::uint32_t source = 0, cuts = 0, step3 = 0, step5 = 0, limit = 0;
+    std::uint32_t source = 0;
+    std::uint32_t cuts = 0;
+    std::uint32_t step3 = 0;
+    std::uint32_t step5 = 0;
+    std::uint32_t limit = 0;
     if (!word(source_arg, source) || !word(cuts_arg, cuts) ||
         !word(step3_arg, step3) || !word(step5_arg, step5) ||
         !word(limit_arg, limit)) {

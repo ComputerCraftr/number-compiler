@@ -152,6 +152,14 @@ inline Point canonical(std::string_view raw) {
 // A repeat in the canonical graph must therefore be the entry state.
 // The cap limits distinct semantic states; it is independent of the query
 // exponent. No action is issued on a partial graph or at cap exhaustion.
+struct DyadicPosition {
+    std::size_t depth;
+    std::size_t phase;
+};
+struct ClosureWork {
+    std::uint64_t &states;
+    std::uint64_t &cells;
+};
 struct Cycle {
     std::vector<Point> states; // canonical state and rotation from entry
     std::size_t delta = 0;
@@ -159,8 +167,8 @@ struct Cycle {
     std::vector<std::vector<std::uint16_t>> ports;
     template <int M>
     paired::Joint joint(std::size_t pairs, std::size_t phase) const {
-        const auto period_length = states.front().word.size(),
-                   cycle_size = states.size();
+        const auto period_length = states.front().word.size();
+        const auto cycle_size = states.size();
         const auto rotation_index = pairs % cycle_size;
         const auto &section_value = states[rotation_index];
         const auto section_index =
@@ -201,8 +209,8 @@ struct Cycle {
         };
     }
     int digit(std::size_t pairs, std::size_t phase) const {
-        const auto period_length = states.front().word.size(),
-                   cycle_size = states.size();
+        const auto period_length = states.front().word.size();
+        const auto cycle_size = states.size();
         const auto &section_value = states[pairs % cycle_size];
         return section_value
                    .word[(phase + section_value.phase +
@@ -212,9 +220,11 @@ struct Cycle {
     }
     // Only for a caller with a symbolic dyadic exponent. No materialized
     // exponent, occurrence rank or fuel is placed in a semantic identity.
-    Point dyadic(std::size_t depth, std::size_t phase) const {
+    Point dyadic(DyadicPosition position) const {
+        auto [depth, phase] = position;
         const auto mod = states.size() * states.front().word.size();
-        std::size_t power_value = 2 % mod, accumulator = 1 % mod;
+        std::size_t power_value = 2 % mod;
+        std::size_t accumulator = 1 % mod;
         while (depth != 0U) {
             if ((depth % 2) != 0U) {
                 accumulator = accumulator * power_value % mod;
@@ -227,8 +237,8 @@ struct Cycle {
 };
 
 template <int M>
-std::optional<Cycle> close(std::string_view word, std::uint64_t &states,
-                           std::uint64_t &cells) {
+std::optional<Cycle> close(std::string_view word, ClosureWork work) {
+    auto &[states, cells] = work;
     Cycle result;
     if (word.empty() || word.size() > max_period) {
         return std::nullopt;

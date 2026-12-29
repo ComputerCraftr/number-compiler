@@ -11,6 +11,23 @@
 
 namespace number_compiler::native::certified_pi {
 using Word = Limbs<3>;
+inline constexpr unsigned max_source_digits = 32U;
+constexpr unsigned limb_bits = number_compiler::native::limb_width_bits;
+constexpr unsigned division_chunk_bits = limb_bits / 2U;
+constexpr std::uint64_t division_chunk_mask =
+    std::numeric_limits<std::uint32_t>::max();
+constexpr unsigned max_source_radix = 36U;
+constexpr unsigned max_source_offset = 4095U;
+constexpr unsigned enclosure_guard_digits = 8U;
+constexpr unsigned first_atan_denominator = 5U;
+constexpr unsigned second_atan_denominator = 239U;
+constexpr unsigned first_atan_weight = 16U;
+constexpr unsigned second_atan_weight = 4U;
+constexpr unsigned octal_radix = 8U;
+constexpr unsigned octal_digit_bits = 3U;
+constexpr unsigned octal_digit_mask = octal_radix - 1U;
+constexpr unsigned pi_integer_part = 3U;
+
 struct Stats {
     unsigned divisions{};
     unsigned division_chunks{};
@@ -27,7 +44,7 @@ inline bool subtract_word(Word &left, const Word &right) {
     std::uint64_t borrow = 0;
     for (std::size_t position = 0; position < left.size(); ++position) {
         left[position] = number_compiler::native::subtract(
-            left[position], right[position], borrow);
+            {left[position], right[position]}, borrow);
     }
     return borrow == 0;
 }
@@ -41,7 +58,7 @@ inline bool multiply_small(Word &word, unsigned factor) {
 inline unsigned bit_length(const Word &word) {
     for (std::size_t position = word.size(); position > 0; --position) {
         if (word[position - 1] != 0U) {
-            return static_cast<unsigned>(64U * (position - 1U)) +
+            return static_cast<unsigned>(limb_bits * (position - 1U)) +
                    static_cast<unsigned>(std::bit_width(word[position - 1]));
         }
     }
@@ -52,16 +69,17 @@ inline unsigned divide_small(Word &word, unsigned divisor, Stats &context) {
     // Each 32-bit chunk keeps (remainder << 32) within uint64_t.
     for (std::size_t position = word.size(); position > 0; --position) {
         const std::uint64_t high =
-            (static_cast<std::uint64_t>(remainder) << 32U) |
-            (word[position - 1] >> 32U);
+            (static_cast<std::uint64_t>(remainder) << division_chunk_bits) |
+            (word[position - 1] >> division_chunk_bits);
         const auto high_quotient = high / divisor;
         remainder = static_cast<unsigned>(high % divisor);
         const std::uint64_t low =
-            (static_cast<std::uint64_t>(remainder) << 32U) |
-            (word[position - 1] & 0xffffffffULL);
+            (static_cast<std::uint64_t>(remainder) << division_chunk_bits) |
+            (word[position - 1] & division_chunk_mask);
         const auto low_quotient = low / divisor;
         remainder = static_cast<unsigned>(low % divisor);
-        word[position - 1] = (high_quotient << 32U) | low_quotient;
+        word[position - 1] =
+            (high_quotient << division_chunk_bits) | low_quotient;
         context.division_chunks += 2U;
     }
     ++context.divisions;
@@ -129,23 +147,29 @@ inline bool atan_bounds(unsigned divisor, const Word &scale, Bounds &bounds,
 inline bool floor(unsigned offset, unsigned radix, unsigned digits,
                   Word &result, unsigned &cost, Stats &total) {
     Stats stats{};
-    if (radix < 2U || radix > 36U || digits > 32U || offset > 4095U) {
+    if (radix < 2U || radix > max_source_radix || digits > max_source_digits ||
+        offset > max_source_offset) {
         return false;
     }
     Word scale{1U, 0U, 0U};
-    for (unsigned position = 0; position < digits + 8U; ++position) {
+    for (unsigned position = 0; position < digits + enclosure_guard_digits;
+         ++position) {
         if (!multiply_small(scale, radix)) {
             return false;
         }
     }
-    cost = (static_cast<unsigned>(std::bit_width(radix - 1U)) * (digits + 8U)) +
+    cost = (static_cast<unsigned>(std::bit_width(radix - 1U)) *
+            (digits + enclosure_guard_digits)) +
            static_cast<unsigned>(std::bit_width(offset)) + 1U;
-    Bounds five{}, two_three_nine{};
-    if (!atan_bounds(5U, scale, five, stats, cost) ||
-        !atan_bounds(239U, scale, two_three_nine, stats, cost) ||
-        !multiply_small(five.lower, 16U) || !multiply_small(five.upper, 16U) ||
-        !multiply_small(two_three_nine.lower, 4U) ||
-        !multiply_small(two_three_nine.upper, 4U) ||
+    Bounds five{};
+    Bounds two_three_nine{};
+    if (!atan_bounds(first_atan_denominator, scale, five, stats, cost) ||
+        !atan_bounds(second_atan_denominator, scale, two_three_nine, stats,
+                     cost) ||
+        !multiply_small(five.lower, first_atan_weight) ||
+        !multiply_small(five.upper, first_atan_weight) ||
+        !multiply_small(two_three_nine.lower, second_atan_weight) ||
+        !multiply_small(two_three_nine.upper, second_atan_weight) ||
         !subtract_word(five.lower, two_three_nine.upper) ||
         !subtract_word(five.upper, two_three_nine.lower)) {
         return false;
@@ -155,7 +179,7 @@ inline bool floor(unsigned offset, unsigned radix, unsigned digits,
         !add_word(five.upper, anchor)) {
         return false;
     }
-    for (unsigned position = 0; position < 8U; ++position) {
+    for (unsigned position = 0; position < enclosure_guard_digits; ++position) {
         divide_small(five.lower, radix, stats);
         divide_small(five.upper, radix, stats);
     }
@@ -182,10 +206,9 @@ inline void extract_digits(Word &word, unsigned radix, std::span<Byte> digits,
     }
 }
 
-inline constexpr unsigned max_source_digits = 32U;
 struct SourceContext {
     const unsigned offset;
-    const unsigned radix{8U};
+    const unsigned radix{octal_radix};
     unsigned precision{};
     unsigned source_cost{};
     unsigned refinements{};
@@ -196,13 +219,13 @@ struct SourceContext {
 };
 
 inline unsigned octal_digit(const Word &word, unsigned bit) {
-    const auto limb = bit / 64U;
-    const auto offset = bit % 64U;
+    const auto limb = bit / limb_bits;
+    const auto offset = bit % limb_bits;
     std::uint64_t value = word[limb] >> offset;
-    if (offset > 61U && limb + 1U < word.size()) {
-        value |= word[limb + 1U] << (64U - offset);
+    if (offset > limb_bits - octal_digit_bits && limb + 1U < word.size()) {
+        value |= word[limb + 1U] << (limb_bits - offset);
     }
-    return static_cast<unsigned>(value & 7U);
+    return static_cast<unsigned>(value & octal_digit_mask);
 }
 
 // The caller supplies each demanded precision; no future prefix is issued.
@@ -223,16 +246,16 @@ inline bool refine(SourceContext &context, unsigned target,
                context.stats)) {
         return false;
     }
-    if (context.radix == 8U) {
+    if (context.radix == octal_radix) {
         for (unsigned position = 0; position < target; ++position) {
-            proposal[position] = static_cast<std::uint8_t>(
-                octal_digit(value, 3U * (target - 1U - position)));
+            proposal[position] = static_cast<std::uint8_t>(octal_digit(
+                value, octal_digit_bits * (target - 1U - position)));
         }
     } else {
         extract_digits(value, context.radix,
                        std::span<std::uint8_t>(proposal.data(), target),
                        context.stats);
-        if (value != Word{context.offset + 3U, 0U, 0U}) {
+        if (value != Word{context.offset + pi_integer_part, 0U, 0U}) {
             return false;
         }
     }
@@ -245,7 +268,8 @@ inline bool refine(SourceContext &context, unsigned target,
     if (target > context.precision) {
         context.committed = proposal;
         context.precision = target;
-    } else if (target == 0U && value != Word{context.offset + 3U, 0U, 0U}) {
+    } else if (target == 0U &&
+               value != Word{context.offset + pi_integer_part, 0U, 0U}) {
         return false;
     }
     digits = proposal;

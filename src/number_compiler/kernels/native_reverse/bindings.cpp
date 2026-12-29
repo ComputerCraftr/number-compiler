@@ -21,6 +21,19 @@
 #include <vector>
 
 namespace {
+constexpr int max_diagonal_side = 7;
+constexpr int max_iterations = 1'000'000;
+constexpr int max_source_size = 32'000'000;
+constexpr int max_cartier_size = 262'144;
+constexpr int max_laurent_steps = 16'384;
+constexpr int max_laurent_extent = 20'000;
+constexpr int max_add_steps = 65'536;
+constexpr auto max_add_cells = 4'194'304ULL;
+constexpr int last_decimal_digit = 9;
+constexpr int max_guard_returns = 512;
+constexpr int max_guard_cells = 8'192;
+constexpr int max_small_radix_size = 4'000'000;
+constexpr unsigned max_octal_width = 20;
 
 std::vector<std::uint8_t> symbols(const char *data, Py_ssize_t size) {
     return {data, data + size};
@@ -48,8 +61,8 @@ PyObject *multiply_impl(PyObject *args, int report_front) {
                          &side) == 0) {
         return nullptr;
     }
-    if ((side < 3 || side > 7) || steps < 0 || steps > 1000000 || size < 0 ||
-        size > 32000000) {
+    if ((side < 3 || side > max_diagonal_side) || steps < 0 ||
+        steps > max_iterations || size < 0 || size > max_source_size) {
         PyErr_SetString(PyExc_ValueError,
                         "native diagonal exceeds its finite limits");
         return nullptr;
@@ -161,15 +174,19 @@ PyObject *multiply_macro_profiled(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyObject *guarded_cartier_band(PyObject * /*unused*/, PyObject *args) {
-    const char *source = nullptr, *mask = nullptr;
-    Py_ssize_t size = 0, mask_size = 0;
+    const char *source = nullptr;
+    const char *mask = nullptr;
+    Py_ssize_t size = 0;
+    Py_ssize_t mask_size = 0;
     int multiplier = 0;
-    Py_ssize_t pairs = 0, point = 0;
+    Py_ssize_t pairs = 0;
+    Py_ssize_t point = 0;
     if (PyArg_ParseTuple(args, "s#inny#", &source, &size, &multiplier, &pairs,
                          &point, &mask, &mask_size) == 0) {
         return nullptr;
     }
-    if (size < 1 || size > 262144 || pairs < 0 || point < 0 || point > size) {
+    if (size < 1 || size > max_cartier_size || pairs < 0 || point < 0 ||
+        point > size) {
         PyErr_SetString(PyExc_ValueError,
                         "guarded Cartier source exceeds geometry");
         return nullptr;
@@ -209,8 +226,8 @@ PyObject *add_laurent(PyObject * /*unused*/, PyObject *args) {
     if (PyArg_ParseTuple(args, "s#K", &source, &size, &steps) == 0) {
         return nullptr;
     }
-    if (steps > 16384 || size < 1 || size > 20000 ||
-        static_cast<unsigned long long>(size) > 20000 - steps) {
+    if (steps > max_laurent_steps || size < 1 || size > max_laurent_extent ||
+        static_cast<unsigned long long>(size) > max_laurent_extent - steps) {
         PyErr_SetString(PyExc_ValueError,
                         "native Laurent exceeds finite limits");
         return nullptr;
@@ -243,14 +260,14 @@ PyObject *add(PyObject * /*unused*/, PyObject *args) {
                          &width, &cap) == 0) {
         return nullptr;
     }
-    if (steps > 65536 || cap == 0 || cap > 4ULL * 1024 * 1024) {
+    if (steps > max_add_steps || cap == 0 || cap > max_add_cells) {
         PyErr_SetString(PyExc_ValueError,
                         "native causal band exceeds its finite limits");
         return nullptr;
     }
     try {
-        const auto result = causal_add::advance(symbols(source, size), steps,
-                                                height, width, cap, false);
+        const auto result = causal_add::advance(
+            symbols(source, size), {steps, height, width, cap, false});
         if (PyErr_CheckSignals() < 0) {
             return nullptr;
         }
@@ -274,7 +291,9 @@ PyObject *add_folded_impl(PyObject *args, bool joint_enabled,
                           bool track_width = false) {
     const char *source = nullptr;
     Py_ssize_t size = 0;
-    PyObject *center_obj = nullptr, *steps_obj = nullptr, *cap_obj = nullptr;
+    PyObject *center_obj = nullptr;
+    PyObject *steps_obj = nullptr;
+    PyObject *cap_obj = nullptr;
     if (PyArg_ParseTuple(args, "y#OOO", &source, &size, &center_obj, &steps_obj,
                          &cap_obj) == 0) {
         return nullptr;
@@ -299,16 +318,17 @@ PyObject *add_folded_impl(PyObject *args, bool joint_enabled,
         (PyErr_Occurred() != nullptr)) {
         return nullptr;
     }
-    if (size < 0 || size > 32000000 || center < -1 || center > 9 ||
-        steps > 65536 || cap == 0 || cap > 4ULL * 1024 * 1024) {
+    if (size < 0 || size > max_source_size || center < -1 ||
+        center > last_decimal_digit || steps > max_add_steps || cap == 0 ||
+        cap > max_add_cells) {
         PyErr_SetString(PyExc_ValueError,
                         "native folded band exceeds its finite limits");
         return nullptr;
     }
     try {
-        const auto result =
-            causal_add::advance_folded(symbols(source, size), int(center),
-                                       steps, cap, joint_enabled, track_width);
+        const auto result = causal_add::advance_folded(
+            symbols(source, size),
+            {int(center), steps, cap, joint_enabled, track_width});
         if (PyErr_CheckSignals() < 0) {
             return nullptr;
         }
@@ -406,7 +426,8 @@ PyObject *guard98(PyObject * /*unused*/, PyObject *args) {
                          &cap) == 0) {
         return nullptr;
     }
-    if (returns < 1 || returns > 512 || cap < 1 || cap > 8192) {
+    if (returns < 1 || returns > max_guard_returns || cap < 1 ||
+        cap > max_guard_cells) {
         PyErr_SetString(PyExc_ValueError,
                         "native border guard exceeds its finite limits");
         return nullptr;
@@ -447,14 +468,16 @@ PyObject *guard_profile_result(const causal_add::GuardResult &result) {
 PyObject *guard98_profile(PyObject * /*unused*/, PyObject *args) {
     const char *source = nullptr;
     Py_ssize_t size = 0;
-    int returns = 0, endpoint = 0, fused = 1;
+    int returns = 0;
+    int endpoint = 0;
+    int fused = 1;
     unsigned long long cap = 0;
     if (PyArg_ParseTuple(args, "y#ipK|p", &source, &size, &returns, &endpoint,
                          &cap, &fused) == 0) {
         return nullptr;
     }
-    if (size < 1 || size > 32000000 || returns < 1 || returns > 512 ||
-        cap < 1 || cap > 8192) {
+    if (size < 1 || size > max_source_size || returns < 1 ||
+        returns > max_guard_returns || cap < 1 || cap > max_guard_cells) {
         PyErr_SetString(PyExc_ValueError,
                         "native border guard exceeds its finite limits");
         return nullptr;
@@ -473,9 +496,12 @@ PyObject *guard98_profile(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyObject *guard98_grammar(PyObject * /*unused*/, PyObject *args) {
-    const char *prefix = nullptr, *suffix = nullptr;
-    Py_ssize_t prefix_size = 0, suffix_size = 0;
-    int returns = 0, endpoint = 0;
+    const char *prefix = nullptr;
+    const char *suffix = nullptr;
+    Py_ssize_t prefix_size = 0;
+    Py_ssize_t suffix_size = 0;
+    int returns = 0;
+    int endpoint = 0;
     unsigned long long cap = 0;
     PyObject *input = nullptr;
     if (PyArg_ParseTuple(args, "y#Oy#ipK", &prefix, &prefix_size, &input,
@@ -483,9 +509,9 @@ PyObject *guard98_grammar(PyObject * /*unused*/, PyObject *args) {
                          &cap) == 0) {
         return nullptr;
     }
-    if (prefix_size < 1 || prefix_size > 32000000 || suffix_size < 0 ||
-        suffix_size > 32000000 || returns < 1 || returns > 512 || cap < 1 ||
-        cap > 8192 ||
+    if (prefix_size < 1 || prefix_size > max_source_size || suffix_size < 0 ||
+        suffix_size > max_source_size || returns < 1 ||
+        returns > max_guard_returns || cap < 1 || cap > max_guard_cells ||
         (!PyTuple_CheckExact(input) && !PyList_CheckExact(input))) {
         PyErr_SetString(PyExc_ValueError,
                         "invalid bounded phase grammar request");
@@ -510,7 +536,8 @@ PyObject *guard98_grammar(PyObject * /*unused*/, PyObject *args) {
         program.reserve(static_cast<std::size_t>(size));
         for (Py_ssize_t index = 0; index < size; ++index) {
             int kind = 0;
-            unsigned long long first = 0, second = 0;
+            unsigned long long first = 0;
+            unsigned long long second = 0;
             if (PyArg_ParseTuple(PySequence_Fast_GET_ITEM(sequence, index),
                                  "iKK", &kind, &first, &second) == 0) {
                 Py_DECREF(sequence);
@@ -537,7 +564,8 @@ PyObject *guard98_grammar(PyObject * /*unused*/, PyObject *args) {
 PyObject *add_small_radix(PyObject * /*unused*/, PyObject *args) {
     const char *source = nullptr;
     Py_ssize_t size = 0;
-    PyObject *radix = nullptr, *duration = nullptr;
+    PyObject *radix = nullptr;
+    PyObject *duration = nullptr;
     if (PyArg_ParseTuple(args, "y#OO", &source, &size, &radix, &duration) ==
         0) {
         return nullptr;
@@ -552,8 +580,8 @@ PyObject *add_small_radix(PyObject * /*unused*/, PyObject *args) {
     if (PyErr_Occurred() != nullptr) {
         return nullptr;
     }
-    if ((base != 2 && base != 3) || size < 1 || size > 4000000 ||
-        steps > 1000000) {
+    if ((base != 2 && base != 3) || size < 1 || size > max_small_radix_size ||
+        steps > max_iterations) {
         PyErr_SetString(PyExc_ValueError, "invalid small radix request");
         return nullptr;
     }
@@ -578,8 +606,10 @@ PyObject *add_small_radix(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyObject *octal_word_action(PyObject * /*unused*/, PyObject *args) {
-    unsigned long long source = 0, reflected = 0;
-    unsigned width = 0, mode = 0;
+    unsigned long long source = 0;
+    unsigned long long reflected = 0;
+    unsigned width = 0;
+    unsigned mode = 0;
     if (PyArg_ParseTuple(args, "KKII", &source, &reflected, &width, &mode) ==
         0) {
         return nullptr;
@@ -609,14 +639,15 @@ PyObject *octal_word_action(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyObject *octal_word_selected_action(PyObject * /*unused*/, PyObject *args) {
-    std::array<PyObject *, 5> fields{};
+    constexpr std::size_t arity = 5;
+    std::array<PyObject *, arity> fields{};
     if (PyArg_ParseTuple(args, "OOOOO:octal_word_selected_action",
                          fields.data(), &fields[1], &fields[2], &fields[3],
                          &fields[4]) == 0) {
         return nullptr;
     }
-    std::array<unsigned long long, 5> values{};
-    for (std::size_t index = 0; index < 5; ++index) {
+    std::array<unsigned long long, arity> values{};
+    for (std::size_t index = 0; index < values.size(); ++index) {
         if (PyLong_CheckExact(fields[index]) == 0) {
             PyErr_SetString(PyExc_TypeError,
                             "octal action requires exact integers");
@@ -627,8 +658,8 @@ PyObject *octal_word_selected_action(PyObject * /*unused*/, PyObject *args) {
             return nullptr;
         }
     }
-    if (values[2] < 1 || values[2] > 20 || (values[3] != 2 && values[3] != 3) ||
-        values[4] >= values[3]) {
+    if (values[2] < 1 || values[2] > max_octal_width ||
+        (values[3] != 2 && values[3] != 3) || values[4] >= values[3]) {
         PyErr_SetString(PyExc_ValueError, "invalid selected octal action");
         return nullptr;
     }
@@ -646,7 +677,8 @@ PyObject *octal_word_selected_action(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyObject *xor_query_band(const xor_rational_query::Band &band) {
-    PyObject *result = PyTuple_New(8);
+    constexpr Py_ssize_t band_fields = 8;
+    PyObject *result = PyTuple_New(band_fields);
     if (result == nullptr) {
         return nullptr;
     }
@@ -701,14 +733,17 @@ PyObject *xor_query_bands(const xor_rational_query::Proposal &proposal) {
 }
 
 PyObject *xor_rational_query_action(PyObject * /*unused*/, PyObject *args) {
-    std::array<PyObject *, 6> fields{};
+    constexpr std::size_t arity = 6;
+    constexpr auto multiplier_index = arity - 1;
+    constexpr unsigned max_query_tail = 512;
+    std::array<PyObject *, arity> fields{};
     if (PyArg_ParseTuple(args, "OOOOO|O:xor_rational_query_action",
                          fields.data(), &fields[1], &fields[2], &fields[3],
-                         &fields[4], &fields[5]) == 0) {
+                         &fields[4], &fields[multiplier_index]) == 0) {
         return nullptr;
     }
-    std::array<unsigned long, 6> values{};
-    values[5] = 2;
+    std::array<unsigned long, arity> values{};
+    values[multiplier_index] = 2;
     for (std::size_t index = 0; index < values.size(); ++index) {
         if (fields[index] == nullptr) {
             continue;
@@ -723,20 +758,22 @@ PyObject *xor_rational_query_action(PyObject * /*unused*/, PyObject *args) {
             return nullptr;
         }
     }
-    if (values[0] > 65535 || values[1] > 255 || values[2] > 20 ||
-        values[3] > 24 || values[4] > 512 ||
-        (values[5] != 2 && values[5] != 3)) {
+    if (values[0] > UINT16_MAX || values[1] > UINT8_MAX ||
+        values[2] > max_octal_width ||
+        values[3] > xor_rational_query::max_band ||
+        values[4] > max_query_tail ||
+        (values[multiplier_index] != 2 && values[multiplier_index] != 3)) {
         Py_RETURN_NONE;
     }
     xor_rational_query::Proposal proposal;
     try {
-        if (!xor_rational_query::issue(static_cast<unsigned>(values[0]),
-                                       static_cast<unsigned>(values[1]),
-                                       static_cast<unsigned>(values[2]),
-                                       static_cast<unsigned>(values[3]),
-                                       static_cast<unsigned>(values[4]),
-                                       static_cast<unsigned>(values[5]),
-                                       proposal)) {
+        if (!xor_rational_query::issue(
+                static_cast<unsigned>(values[0]),
+                static_cast<unsigned>(values[1]),
+                static_cast<unsigned>(values[2]),
+                static_cast<unsigned>(values[3]),
+                static_cast<unsigned>(values[4]),
+                static_cast<unsigned>(values[multiplier_index]), proposal)) {
             Py_RETURN_NONE;
         }
         PyObject *bands = xor_query_bands(proposal);

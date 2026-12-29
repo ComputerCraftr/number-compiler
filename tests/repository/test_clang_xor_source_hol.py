@@ -32,6 +32,10 @@ def test_whole_loop_renderer_uses_checked_ast() -> None:
     changed["max_whole"]["inner"][0]["inner"][0]["value"] = "6"
     with pytest.raises(ValueError, match="constant changed"):
         render_xor_whole_theory(template, changed)
+    changed = copy.deepcopy(entry)
+    changed["octal_radix"]["inner"][0]["value"] = "9"
+    with pytest.raises(ValueError, match="constant changed"):
+        render_xor_whole_theory(template, changed)
     with pytest.raises(ValueError, match="template"):
         render_xor_whole_theory(template.replace("@XOR_WHOLE_DIGIT@", "0"), entry)
 

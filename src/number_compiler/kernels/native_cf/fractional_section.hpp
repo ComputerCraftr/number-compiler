@@ -11,7 +11,8 @@ namespace number_compiler {
 namespace fractional_section_detail {
 using u64 = std::uint64_t;
 using u128 = native::DoubleLimb;
-constexpr u64 scale = u64{1} << 62U;
+constexpr unsigned scale_bits = 62U;
+constexpr u64 scale = u64{1} << scale_bits;
 constexpr u64 pow3(unsigned exponent) {
     u64 value = 1;
     while (exponent != 0) {
@@ -59,7 +60,7 @@ template <unsigned N, unsigned B, unsigned Capacity> struct Atlas {
         unsigned row_index = 0;
         for (unsigned index_value = 0; index_value < index.size();
              ++index_value) {
-            const auto coordinate = u64(index_value) << (62 - B);
+            const auto coordinate = u64(index_value) << (scale_bits - B);
             while (row_index + 1 < size &&
                    rows[row_index + 1].dlo <= coordinate) {
                 ++row_index;
@@ -68,7 +69,7 @@ template <unsigned N, unsigned B, unsigned Capacity> struct Atlas {
         }
     }
     const Row *select(u64 lo, u64 hi) const {
-        unsigned row_index = index[lo >> (62 - B)];
+        unsigned row_index = index[lo >> (scale_bits - B)];
         while (row_index + 1 < size && rows[row_index + 1].dlo <= lo) {
             ++row_index;
         }

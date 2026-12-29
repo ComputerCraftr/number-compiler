@@ -19,14 +19,20 @@ namespace number_compiler::cf_lucas {
 using U = std::uint64_t;
 using Wide = __uint128_t;
 using Key = std::array<Wide, 2>;
-using Value = std::array<U, 6>;
+constexpr unsigned digit_alphabet_size = 5U;
+constexpr unsigned decimal_radix = 10U;
+constexpr unsigned port_count = 6U;
+constexpr unsigned mask_count = 1U << port_count;
+constexpr unsigned word_bits = std::numeric_limits<U>::digits;
+constexpr unsigned permutation_slots = port_count * port_count * port_count;
+using Value = std::array<U, port_count>;
 
 struct KeyHash {
     std::size_t operator()(const Key &key) const noexcept {
         U hash_value = 0;
         for (Wide element : key) {
             hash_value = native::mix64(hash_value ^ U(element));
-            hash_value = native::mix64(hash_value ^ U(element >> 64U));
+            hash_value = native::mix64(hash_value ^ U(element >> word_bits));
         }
         return hash_value;
     }
@@ -34,22 +40,23 @@ struct KeyHash {
 using Table = std::unordered_map<Key, Value, KeyHash>;
 
 constexpr unsigned point(unsigned digit, unsigned port) {
-    constexpr std::array<unsigned, 5> inverse{0, 1, 3, 2, 4};
-    if (port == 5) {
-        return (digit + 1) % 5;
+    constexpr std::array<unsigned, digit_alphabet_size> inverse{0, 1, 3, 2, 4};
+    if (port == digit_alphabet_size) {
+        return (digit + 1) % digit_alphabet_size;
     }
-    return port == 0 ? 5 : (digit + 1 + inverse[port]) % 5;
+    return port == 0 ? digit_alphabet_size
+                     : (digit + 1 + inverse[port]) % digit_alphabet_size;
 }
 struct Digits {
-    std::array<std::array<unsigned, 6>, 5> ports{};
-    std::array<std::array<U, 64>, 5> columns{};
+    std::array<std::array<unsigned, port_count>, digit_alphabet_size> ports{};
+    std::array<std::array<U, mask_count>, digit_alphabet_size> columns{};
     constexpr Digits() {
-        for (unsigned digit = 0; digit < 5; ++digit) {
-            for (unsigned index = 0; index < 6; ++index) {
+        for (unsigned digit = 0; digit < digit_alphabet_size; ++digit) {
+            for (unsigned index = 0; index < port_count; ++index) {
                 ports[digit][index] = point(digit, index);
             }
-            for (unsigned mask = 0; mask < 64; ++mask) {
-                for (unsigned index = 0; index < 6; ++index) {
+            for (unsigned mask = 0; mask < mask_count; ++mask) {
+                for (unsigned index = 0; index < port_count; ++index) {
                     columns[digit][mask] |= U((mask >> index) & 1U)
                                             << ports[digit][index];
                 }
@@ -60,15 +67,17 @@ struct Digits {
 inline constexpr Digits digits{};
 inline U move(U value, unsigned left_digit, unsigned right_digit) {
     U out = 0;
-    for (unsigned index = 0; index < 6; ++index) {
-        out |= digits.columns[right_digit][(value >> (6 * index)) & 63U]
-               << (6 * digits.ports[left_digit][index]);
+    for (unsigned index = 0; index < port_count; ++index) {
+        out |= digits.columns[right_digit][(value >> (port_count * index)) &
+                                           (mask_count - 1U)]
+               << (port_count * digits.ports[left_digit][index]);
     }
     return out;
 }
 inline unsigned bits(Wide value) {
-    U hi = U(value >> 64U), lo = U(value);
-    return (hi != 0U) ? 64U + unsigned(std::bit_width(hi))
+    U hi = U(value >> word_bits);
+    U lo = U(value);
+    return (hi != 0U) ? word_bits + unsigned(std::bit_width(hi))
                       : unsigned(std::bit_width(lo));
 }
 struct Budget : std::exception {
@@ -84,6 +93,10 @@ struct Work {
 };
 
 // The same cut law drives parity, exact integer counts and joint support.
+struct EmittedDigits {
+    unsigned &left;
+    unsigned &right;
+};
 struct Cut {
     unsigned remaining, chains, divisor, limbs = 0;
     bool close, shared;
@@ -91,22 +104,23 @@ struct Cut {
     Cut(unsigned remaining_bits, unsigned columns, bool joint,
         const Key &powers, const Key &multipliers)
         : remaining(remaining_bits), chains(joint ? 1 : 2),
-          divisor(remaining_bits <= columns ? 10 : 2),
+          divisor(remaining_bits <= columns ? decimal_radix : 2),
           close(remaining_bits <= columns), shared(joint) {
         for (unsigned slot = 0; slot < chains; ++slot) {
-            next[slot] = close ? powers[slot] / 5 : powers[slot];
+            next[slot] =
+                close ? powers[slot] / digit_alphabet_size : powers[slot];
             shifts[slot] = powers[slot] *
                            (multipliers[slot] & ((Wide(1) << remaining) - 1));
             moduli[slot] = next[slot] << (remaining - 1);
             limbs +=
                 (std::max(bits(powers[slot]) + remaining, bits(shifts[slot])) +
-                 63) /
-                64;
+                 (word_bits - 1U)) /
+                word_bits;
         }
     }
-    Key step(const Key &key, unsigned input_bit, unsigned &left_digit,
-             unsigned &right_digit) const {
-        Key child{}, quotient{};
+    Key step(const Key &key, unsigned input_bit, EmittedDigits emitted) const {
+        Key child{};
+        Key quotient{};
         std::array<unsigned, 2> residue{};
         for (unsigned slot = 0; slot < chains; ++slot) {
             Wide shifted = key[slot] + ((input_bit != 0U) ? shifts[slot] : 0);
@@ -117,8 +131,9 @@ struct Cut {
             }
         }
         if (close) {
-            left_digit = shared ? unsigned(quotient[0] % 5) : residue[0] / 2;
-            right_digit = shared ? residue[0] / 2 : residue[1] / 2;
+            emitted.left = shared ? unsigned(quotient[0] % digit_alphabet_size)
+                                  : residue[0] / 2;
+            emitted.right = shared ? residue[0] / 2 : residue[1] / 2;
         }
         return child;
     }
@@ -126,26 +141,31 @@ struct Cut {
 // A projective permutation is uniquely determined by the images of 0,1,2.
 // Close the finite projective action generated by the digit letters, then
 // precompute its relative transport a E b^-1. No physical phase is a key.
-using Perm = std::array<unsigned, 6>;
+using Perm = std::array<unsigned, port_count>;
 constexpr unsigned perm_key(const Perm &permutation) {
-    return (36 * permutation[0]) + (6 * permutation[1]) + permutation[2];
+    return (port_count * port_count * permutation[0]) +
+           (port_count * permutation[1]) + permutation[2];
 }
 constexpr Perm identity_perm{0, 1, 2, 3, 4, 5};
 constexpr unsigned identity_key = perm_key(identity_perm);
 struct Relative {
-    std::array<Perm, 216> perms{};
-    std::array<bool, 216> seen{};
-    std::array<std::array<std::array<unsigned, 216>, 5>, 5> image{};
+    std::array<Perm, permutation_slots> perms{};
+    std::array<bool, permutation_slots> seen{};
+    std::array<std::array<std::array<unsigned, permutation_slots>,
+                          digit_alphabet_size>,
+               digit_alphabet_size>
+        image{};
     constexpr Relative() {
-        std::array<unsigned, 216> queue{};
+        std::array<unsigned, permutation_slots> queue{};
         unsigned size = 1;
         queue[0] = identity_key;
         perms[identity_key] = identity_perm;
         seen[identity_key] = true;
         for (unsigned index = 0; index < size; ++index) {
-            for (unsigned left_digit = 0; left_digit < 5; ++left_digit) {
+            for (unsigned left_digit = 0; left_digit < digit_alphabet_size;
+                 ++left_digit) {
                 Perm permutation{};
-                for (unsigned slot = 0; slot < 6; ++slot) {
+                for (unsigned slot = 0; slot < port_count; ++slot) {
                     permutation[slot] =
                         digits.ports[left_digit][perms[queue[index]][slot]];
                 }
@@ -157,16 +177,18 @@ struct Relative {
                 }
             }
         }
-        for (unsigned left_digit = 0; left_digit < 5; ++left_digit) {
-            for (unsigned right_digit = 0; right_digit < 5; ++right_digit) {
+        for (unsigned left_digit = 0; left_digit < digit_alphabet_size;
+             ++left_digit) {
+            for (unsigned right_digit = 0; right_digit < digit_alphabet_size;
+                 ++right_digit) {
                 Perm inv{};
-                for (unsigned slot = 0; slot < 6; ++slot) {
+                for (unsigned slot = 0; slot < port_count; ++slot) {
                     inv[digits.ports[right_digit][slot]] = slot;
                 }
                 for (unsigned index = 0; index < size; ++index) {
                     unsigned code = queue[index];
                     Perm permutation{};
-                    for (unsigned slot = 0; slot < 6; ++slot) {
+                    for (unsigned slot = 0; slot < port_count; ++slot) {
                         permutation[slot] =
                             digits.ports[left_digit][perms[code][inv[slot]]];
                     }

@@ -4,9 +4,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 namespace number_compiler::native {
 using Limb = std::uint64_t;
+inline constexpr unsigned limb_width_bits = std::numeric_limits<Limb>::digits;
 #ifdef __SIZEOF_INT128__
 using DoubleLimb = __uint128_t;
 #endif
@@ -16,7 +18,7 @@ template <std::size_t N> using Limbs = std::array<Limb, N>;
 inline Limb multiply_add(Limb value, Limb gain, Limb &carry) {
 #ifdef __SIZEOF_INT128__
     const DoubleLimb product = (DoubleLimb(value) * gain) + carry;
-    carry = static_cast<Limb>(product >> 64U);
+    carry = static_cast<Limb>(product >> limb_width_bits);
     return static_cast<Limb>(product);
 #else
     constexpr Limb low32 = 0xffffffffULL;
@@ -36,7 +38,7 @@ inline Limb multiply_add(Limb value, Limb gain, Limb &carry) {
 inline Limb add(Limb left, Limb right, Limb &carry) {
 #ifdef __SIZEOF_INT128__
     const DoubleLimb sum = DoubleLimb(left) + right + carry;
-    carry = static_cast<Limb>(sum >> 64U);
+    carry = static_cast<Limb>(sum >> limb_width_bits);
     return static_cast<Limb>(sum);
 #else
     const Limb first = left + right;
@@ -46,7 +48,14 @@ inline Limb add(Limb left, Limb right, Limb &carry) {
 #endif
 }
 
-inline Limb subtract(Limb left, Limb right, Limb &borrow) {
+struct LimbDifference {
+    Limb minuend;
+    Limb subtrahend;
+};
+
+inline Limb subtract(const LimbDifference &operands, Limb &borrow) {
+    const Limb left = operands.minuend;
+    const Limb right = operands.subtrahend;
 #ifdef __SIZEOF_INT128__
     const DoubleLimb subtrahend = DoubleLimb(right) + borrow;
     borrow = static_cast<Limb>(DoubleLimb(left) < subtrahend);

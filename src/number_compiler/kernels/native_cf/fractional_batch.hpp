@@ -14,7 +14,28 @@
 namespace number_compiler {
 namespace fractional_batch_detail {
 using U = std::uint64_t;
-constexpr unsigned grid_bits = 488, limit_max = 300, words = 8;
+using fractional_section_detail::a12;
+using fractional_section_detail::pow3;
+using fractional_section_detail::scale_bits;
+using native::limb_width_bits;
+constexpr unsigned grid_bits = 488;
+constexpr unsigned limit_max = 300;
+constexpr unsigned words = 8;
+constexpr unsigned atlas_steps = 12;
+constexpr unsigned atlas_gain_bits = 20;
+constexpr unsigned chunk_steps = 5;
+constexpr unsigned chunk_bits = 8;
+struct Section {
+    unsigned exponent;
+    U gain;
+    U innovation;
+    U lower;
+    U upper;
+};
+constexpr Section low_one{1, 3, 0, 0, 2};
+constexpr Section high_one{1, 3, 1, 1, 3};
+constexpr Section low_two{2, 9, 0, 0, 4};
+constexpr Section high_two{2, 9, 3, 3, 9};
 // Write B for grid_bits. The input guard puts both endpoints in [0, 2^(B-1)].
 // Every admitted
 // section has i <= l <= g, u <= g and u <= 2*i + 2^k, with
@@ -22,47 +43,54 @@ constexpr unsigned grid_bits = 488, limit_max = 300, words = 8;
 // subtraction is nonnegative, and its upper guard keeps the directed
 // rounded endpoint in the same half-grid.  Check the entire generated
 // atlas, not merely the rows reached by a particular request.
-constexpr bool section_bounds(unsigned exponent, U gain, U innovation, U lower,
-                              U upper) {
+constexpr bool section_bounds(Section section) {
+    const auto [exponent, gain, innovation, lower, upper] = section;
     const U scale = U{1} << exponent;
     return innovation <= gain - scale && innovation <= lower && lower <= gain &&
            upper <= gain && upper <= (2 * innovation) + scale;
 }
 constexpr bool atlas_bounds() {
-    using namespace fractional_section_detail;
     if (a12.size == 0) {
         return false;
     }
     for (unsigned index = 0; index < a12.size; ++index) {
         const auto &row = a12.rows[index];
-        if (!section_bounds(12, pow3(12), row.i, row.l, row.u)) {
+        if (!section_bounds(
+                {atlas_steps, pow3(atlas_steps), row.i, row.l, row.u})) {
             return false;
         }
     }
     return true;
 }
 static_assert(atlas_bounds());
-static_assert(section_bounds(1, 3, 0, 0, 2));
-static_assert(section_bounds(1, 3, 1, 1, 3));
-static_assert(section_bounds(2, 9, 0, 0, 4));
-static_assert(section_bounds(2, 9, 3, 3, 9));
+static_assert(section_bounds(low_one));
+static_assert(section_bounds(high_one));
+static_assert(section_bounds(low_two));
+static_assert(section_bounds(high_two));
 // At tick n, I <= G-2^n and L,U <= G, with G=3^n.  Composition
 // therefore uses coefficients below 2*3^300 < 2^481 (3^5 < 2^8).
 // Endpoint intermediates need fewer than B+20 bits because 3^12 < 2^20.
 // These checks are independent of the external input-size checks in read().
-static_assert(limit_max % 5 == 0 && (8 * (limit_max / 5)) + 1 < words * 64);
-static_assert(fractional_section_detail::pow3(5) < (U{1} << 8U));
-static_assert(fractional_section_detail::pow3(12) < (U{1} << 20U));
-static_assert(grid_bits + 20 < words * 64 && grid_bits > 62 &&
-              limit_max < grid_bits);
+static_assert(limit_max % chunk_steps == 0 &&
+              (chunk_bits * (limit_max / chunk_steps)) + 1 <
+                  words * limb_width_bits);
+static_assert(pow3(chunk_steps) < (U{1} << chunk_bits));
+static_assert(pow3(atlas_steps) < (U{1} << atlas_gain_bits));
+static_assert(grid_bits + atlas_gain_bits < words * limb_width_bits &&
+              grid_bits > scale_bits && limit_max < grid_bits);
 struct Big {
     native::Limbs<words> a{};
-    static Big single(U value, unsigned shift = 0) {
+    struct Offset {
+        unsigned bits;
+    };
+    static Big single(U value, Offset offset = {0}) {
+        const unsigned shift = offset.bits;
         Big result;
-        const unsigned word_index = shift / 64, bit_offset = shift % 64;
+        const unsigned word_index = shift / limb_width_bits;
+        const unsigned bit_offset = shift % limb_width_bits;
         result.a[word_index] = value << bit_offset;
         if ((bit_offset != 0U) && word_index + 1 < words) {
-            result.a[word_index + 1] = value >> (64 - bit_offset);
+            result.a[word_index + 1] = value >> (limb_width_bits - bit_offset);
         }
         return result;
     }
@@ -87,15 +115,15 @@ struct Big {
         U borrow = 0;
         for (unsigned index = 0; index < words; ++index) {
             result.a[index] =
-                native::subtract(a[index], other.a[index], borrow);
+                native::subtract({a[index], other.a[index]}, borrow);
         }
         return result;
     }
     Big shr(unsigned shift) const {
         Big result;
         for (unsigned index = 0; index + 1 < words; ++index) {
-            result.a[index] =
-                (a[index] >> shift) | (a[index + 1] << (64 - shift));
+            result.a[index] = (a[index] >> shift) |
+                              (a[index + 1] << (limb_width_bits - shift));
         }
         result.a.back() = a.back() >> shift;
         return result;
@@ -109,10 +137,11 @@ struct Big {
         return false;
     }
     U top62(bool ceil) const {
-        constexpr unsigned cut = grid_bits - 62, word_index = cut / 64,
-                           bit_offset = cut % 64;
+        constexpr unsigned cut = grid_bits - scale_bits;
+        constexpr unsigned word_index = cut / limb_width_bits;
+        constexpr unsigned bit_offset = cut % limb_width_bits;
         U result = (a[word_index] >> bit_offset) |
-                   (a[word_index + 1] << (64 - bit_offset));
+                   (a[word_index + 1] << (limb_width_bits - bit_offset));
         if (ceil) {
             U lost = a[word_index] & ((U{1} << bit_offset) - 1);
             for (unsigned index = 0; index < word_index; ++index) {
@@ -148,9 +177,10 @@ struct R {
     Big lower{};
     Big upper = Big::single(1);
     unsigned n = 0, charts = 0, scalars = 0;
-    void compose(unsigned exponent, U section_gain, U section_innovation,
-                 U section_lower, U section_upper) {
-        auto offset = Big::single(section_innovation, grid_bits);
+    void compose(Section section) {
+        const auto [exponent, section_gain, section_innovation, section_lower,
+                    section_upper] = section;
+        auto offset = Big::single(section_innovation, {grid_bits});
         lo = lo.mul(section_gain).sub(offset).shr(exponent);
         hi = hi.mul(section_gain)
                  .sub(offset)
@@ -158,43 +188,48 @@ struct R {
                  .shr(exponent);
         auto gi = innovation.mul(section_gain);
         lower = std::max(lower.mul(section_gain),
-                         gi.add(Big::single(section_lower, n)));
+                         gi.add(Big::single(section_lower, {n})));
         upper = std::min(upper.mul(section_gain),
-                         gi.mul(2).add(Big::single(section_upper, n)));
-        innovation = gi.add(Big::single(section_innovation, n));
+                         gi.mul(2).add(Big::single(section_upper, {n})));
+        innovation = gi.add(Big::single(section_innovation, {n}));
         gain = gain.mul(section_gain);
         n += exponent;
     }
 };
 inline R eval(Big lo, Big hi, unsigned horizon, bool atlas) {
-    using namespace fractional_section_detail;
     R result{lo, hi};
-    const auto scale = Big::single(1, grid_bits);
+    const auto scale = Big::single(1, {grid_bits});
     while (result.n < horizon) {
-        if (atlas && horizon - result.n >= 12) {
+        if (atlas && horizon - result.n >= atlas_steps) {
             const auto *section =
                 a12.select(result.lo.top62(false), result.hi.top62(true));
             if (section != nullptr) {
-                result.compose(12, pow3(12), section->i, section->l,
-                               section->u);
+                result.compose({
+                    atlas_steps,
+                    pow3(atlas_steps),
+                    section->i,
+                    section->l,
+                    section->u,
+                });
                 ++result.charts;
                 continue;
             }
         }
         if (!(scale < result.hi.mul(3))) {
-            if (horizon - result.n >= 2 && !(scale.mul(2) < result.hi.mul(9))) {
-                result.compose(2, 9, 0, 0, 4);
+            if (horizon - result.n >= 2 &&
+                !(scale.mul(2) < result.hi.mul(low_two.gain))) {
+                result.compose(low_two);
                 result.scalars += 2;
             } else {
-                result.compose(1, 3, 0, 0, 2);
+                result.compose(low_one);
                 ++result.scalars;
             }
         } else if (!(result.lo.mul(3) < scale)) {
             if (horizon - result.n >= 2) {
-                result.compose(2, 9, 3, 3, 9);
+                result.compose(high_two);
                 result.scalars += 2;
             } else {
-                result.compose(1, 3, 1, 1, 3);
+                result.compose(high_one);
                 ++result.scalars;
             }
         } else {
@@ -204,22 +239,30 @@ inline R eval(Big lo, Big hi, unsigned horizon, bool atlas) {
     return result;
 }
 } // namespace fractional_batch_detail
-inline PyObject *fractional_batch([[maybe_unused]] PyObject *module,
-                                  PyObject *args) {
-    using namespace fractional_batch_detail;
+inline PyObject *fractional_batch(PyObject * /*module*/, PyObject *args) {
+    using fractional_batch_detail::Big;
+    using fractional_batch_detail::eval;
+    using fractional_batch_detail::grid_bits;
+    using fractional_batch_detail::limit_max;
+    using fractional_batch_detail::R;
+    using fractional_batch_detail::read;
+    using fractional_batch_detail::write;
     if constexpr (std::endian::native != std::endian::little) {
         PyErr_SetString(PyExc_NotImplementedError,
                         "batch requires little endian");
         return nullptr;
     }
-    PyObject *lower_object = nullptr, *upper_object = nullptr,
-             *horizon_object = nullptr;
-    int atlas = 1, diagnostic = 0;
+    PyObject *lower_object = nullptr;
+    PyObject *upper_object = nullptr;
+    PyObject *horizon_object = nullptr;
+    int atlas = 1;
+    int diagnostic = 0;
     if (PyArg_ParseTuple(args, "OOO|pp", &lower_object, &upper_object,
                          &horizon_object, &atlas, &diagnostic) == 0) {
         return nullptr;
     }
-    Big lo, hi;
+    Big lo;
+    Big hi;
     if (!read(lower_object, lo) || !read(upper_object, hi)) {
         return nullptr;
     }
@@ -231,20 +274,24 @@ inline PyObject *fractional_batch([[maybe_unused]] PyObject *module,
     if (PyErr_Occurred() != nullptr) {
         return nullptr;
     }
-    if (hi < lo || Big::single(1, grid_bits - 1) < hi || horizon > limit_max) {
+    if (hi < lo || Big::single(1, {grid_bits - 1}) < hi ||
+        horizon > limit_max) {
         PyErr_SetString(PyExc_ValueError, "invalid batch dyadic bounds");
         return nullptr;
     }
     const R receipt = eval(lo, hi, static_cast<unsigned>(horizon), atlas != 0);
-    PyObject *result = PyTuple_New((diagnostic != 0) ? 9 : 7);
+    constexpr unsigned field_count = 7;
+    constexpr unsigned diagnostic_count = 2;
+    PyObject *result = PyTuple_New(
+        (diagnostic != 0) ? field_count + diagnostic_count : field_count);
     if (result == nullptr) {
         return nullptr;
     }
-    const std::array<Big, 7> values{
+    const std::array<Big, field_count> values{
         Big::single(receipt.n), receipt.gain, receipt.innovation, receipt.lower,
         receipt.upper,          receipt.lo,   receipt.hi,
     };
-    for (unsigned index = 0; index < 7; ++index) {
+    for (unsigned index = 0; index < values.size(); ++index) {
         auto *item = write(values[index]);
         if (item == nullptr) {
             Py_DECREF(result);
@@ -261,8 +308,8 @@ inline PyObject *fractional_batch([[maybe_unused]] PyObject *module,
             Py_DECREF(result);
             return nullptr;
         }
-        PyTuple_SET_ITEM(result, 7, chart_count);
-        PyTuple_SET_ITEM(result, 8, scalar_count);
+        PyTuple_SET_ITEM(result, field_count, chart_count);
+        PyTuple_SET_ITEM(result, field_count + 1, scalar_count);
     }
     return result;
 }

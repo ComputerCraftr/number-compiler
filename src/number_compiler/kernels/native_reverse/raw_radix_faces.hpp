@@ -30,27 +30,60 @@ struct Result {
     bool refused = false;
 };
 struct Refused : std::exception {};
-inline Result issue(std::string_view source, int multiplier,
-                    const std::array<Demand, 2> &demands, std::uint64_t cap,
-                    std::string_view support = {}) {
-    if ((multiplier != 2 && multiplier != 5) || source.empty() ||
-        source.size() > 4096 ||
+
+constexpr int quinary_base = 5;
+constexpr int source_limit = 4096;
+constexpr int tick_limit = 4 * source_limit;
+constexpr unsigned quinary_masks = 1U << unsigned(quinary_base);
+constexpr unsigned support_size = 4U * quinary_masks;
+constexpr unsigned support_work = support_size * quinary_base * 2U;
+constexpr unsigned last_digit = 9;
+constexpr int tile_side = 4;
+constexpr int tile_span = 2 * (tile_side - 1);
+constexpr unsigned visit_work = 1 + 2 + 2;
+using Demands = std::array<Demand, 2>;
+struct Extent {
+    int last;
+    int end;
+};
+struct Cell {
+    int time;
+    int position;
+};
+struct Ports {
+    int east;
+    int north;
+};
+struct Span {
+    int first;
+    int last;
+};
+struct Tile {
+    int wave;
+    int index;
+};
+inline Extent validate(std::string_view source, int multiplier,
+                       const Demands &demands, std::string_view support) {
+    if ((multiplier != 2 && multiplier != quinary_base) || source.empty() ||
+        source.size() > source_limit ||
         std::any_of(source.begin(), source.end(),
                     [](char digit) {
-                        return static_cast<unsigned char>(digit) > 9U;
+                        return static_cast<unsigned char>(digit) > last_digit;
                     }) ||
-        (!support.empty() && support.size() != 128)) {
+        (!support.empty() && support.size() != support_size)) {
         throw std::invalid_argument("invalid raw radix source");
     }
-    int last = -1, end = 0;
+    int last = -1;
+    int end = 0;
     for (const auto &digit : demands) {
         if (digit.tick == -1 && digit.count == 0) {
             continue;
         }
-        if (digit.tick < 0 || digit.tick > 16384 || ((digit.tick % 2) != 0) ||
-            digit.start < 0 || digit.count < 1 || digit.start > 4096 ||
-            digit.count > 4096 - digit.start || digit.unit < 0 ||
-            digit.unit >= 4096) {
+        if (digit.tick < 0 || digit.tick > tick_limit ||
+            ((digit.tick % 2) != 0) || digit.start < 0 || digit.count < 1 ||
+            digit.start > source_limit ||
+            digit.count > source_limit - digit.start || digit.unit < 0 ||
+            digit.unit >= source_limit) {
             throw std::invalid_argument("invalid raw radix face demand");
         }
         last = std::max(last, digit.tick);
@@ -60,55 +93,212 @@ inline Result issue(std::string_view source, int multiplier,
     if (last < 0) {
         throw std::invalid_argument("empty raw radix demand");
     }
-    Result out;
-    const int columns = (end + 3) / 4;
-    // Two one-byte ranks per column, overwritten in descending order.
-    // Source bytes are immutable caller input; only selected output bytes
-    // and this one antidiagonal are allocated here.
-    auto charge = [&](std::uint64_t north) {
+
+    return {last, end};
+}
+struct Masks {
+    unsigned rank;
+    unsigned half;
+};
+inline unsigned factor(int multiplier, Masks masks) {
+    const auto [rank, half] = masks;
+    unsigned qb = 0;
+    unsigned sq = 0;
+    for (unsigned wave = 0; wave < quinary_base; ++wave) {
+        for (unsigned bit = 0; bit < 2; ++bit) {
+            if (((rank >> wave) & (half >> bit) & 1U) == 0) {
+                continue;
+            }
+            const unsigned value = multiplier == 2
+                                       ? (2 * wave) + bit
+                                       : (quinary_base * bit) + wave;
+            qb |= 1U << (multiplier == 2 ? value / quinary_base : value % 2);
+            sq |= 1U << (multiplier == 2 ? value % quinary_base : value / 2);
+        }
+    }
+
+    return (quinary_masks * qb) + sq;
+}
+inline void verify_support(std::string_view support, int multiplier) {
+    if (support.empty()) {
+        return;
+    }
+    for (unsigned rank = 0; rank < quinary_masks; ++rank) {
+        for (unsigned half = 0; half < 4; ++half) {
+            if (static_cast<unsigned char>(support[(4U * rank) + half]) !=
+                factor(multiplier, {rank, half})) {
+                throw std::invalid_argument(
+                    "invalid raw radix compiled factor");
+            }
+        }
+    }
+}
+struct Cones {
+    std::array<Span, 4> ranges{};
+    std::size_t count = 0;
+    void add(Span port, int distance) {
+        const int lower = std::max(0, port.first - distance);
+        ranges[count++] = {(lower + 3) / 4, port.last / 4};
+    }
+    bool contains(int index) const {
+        for (std::size_t slot = 0; slot < count; ++slot) {
+            if (ranges[slot].first <= index && index <= ranges[slot].last) {
+                return true;
+            }
+        }
+        return false;
+    }
+};
+struct Sweep {
+    std::string_view source;
+    int multiplier;
+    const Demands &demands;
+    std::uint64_t cap;
+    std::string_view support;
+    Extent extent;
+    int chart;
+    Result out{};
+    using Face = std::array<std::uint8_t, 2>;
+    std::vector<Face> faces;
+    void charge(std::uint64_t north) {
         if (north > cap - out.work) {
             throw Refused{};
         }
         out.work += north;
-    };
-    auto represent = [&](std::uint64_t north) {
-        if (multiplier == 5 && north > cap - out.represented) {
+    }
+    void represent(std::uint64_t north) {
+        if (multiplier == quinary_base && north > cap - out.represented) {
             throw Refused{};
         }
         out.represented += north;
-    };
-    try {
-        charge((2U * std::uint64_t(columns)) + (support.empty() ? 0U : 1280U));
-        // Verify the compiled local factor, independently of the atlas. The
-        // quinary mask remains the high index in both orientations.
-        if (!support.empty()) {
-            for (unsigned rank = 0; rank < 32; ++rank) {
-                for (unsigned half = 0; half < 4; ++half) {
-                    unsigned qb = 0, sq = 0;
-                    for (unsigned wave = 0; wave < 5; ++wave) {
-                        for (unsigned bit = 0; bit < 2; ++bit) {
-                            if (((rank >> wave) & (half >> bit) & 1U) == 0) {
-                                continue;
-                            }
-                            const unsigned value = multiplier == 2
-                                                       ? (2 * wave) + bit
-                                                       : (5 * bit) + wave;
-                            qb |= 1U
-                                  << (multiplier == 2 ? value / 5 : value % 2);
-                            sq |= 1U
-                                  << (multiplier == 2 ? value % 5 : value / 2);
-                        }
-                    }
-                    if (static_cast<unsigned char>(
-                            support[(4U * rank) + half]) != ((32 * qb) + sq)) {
-                        throw std::invalid_argument(
-                            "invalid raw radix compiled factor");
-                    }
-                }
+    }
+    void capture(Cell cell, int digit) {
+        const auto [time, position] = cell;
+        for (std::size_t index = 0; index < demands.size(); ++index) {
+            const auto &want = demands[index];
+            if (want.tick != time) {
+                continue;
+            }
+            if (position == want.unit) {
+                charge(1);
+                out.units[index] = digit;
+            }
+            if (position >= want.start && position - want.start < want.count) {
+                charge(1);
+                out.digits[index][std::size_t(position - want.start)] =
+                    static_cast<char>(digit);
             }
         }
-        std::vector<std::array<std::uint8_t, 2>> faces(std::size_t(columns),
-                                                       {0, 0});
+    }
+    Cones cover(int wave) {
+        Cones cones;
+        for (const auto &digit : demands) {
+            if (digit.tick < 0 || digit.tick < wave) {
+                continue;
+            }
+            charge(4);
+            cones.add({digit.start, digit.start + digit.count - 1},
+                      digit.tick - wave);
+            cones.add({digit.unit, digit.unit}, digit.tick - wave);
+        }
+        return cones;
+    }
+    Ports advance(Ports input, int time) {
+        const auto [east, north] = input;
+        charge(1);
+        represent(1);
+        ++out.fringe;
+        if (support.empty()) {
+            const auto result = gate({multiplier, 10 / multiplier},
+                                     ((time + chart) % 2) != 0, east, north);
+            return {result.first, result.second};
+        }
+        const bool odd = (time % 2) != 0;
+        const int rank = odd ? east : north;
+        const int half = odd ? north : east;
+        const auto value = static_cast<unsigned char>(
+            support[(4U * (1U << unsigned(rank))) + (1U << unsigned(half))]);
+        const int bit =
+            std::countr_zero((unsigned(value) >> unsigned(quinary_base)));
+        const int quinary =
+            std::countr_zero((unsigned(value) & (quinary_masks - 1U)));
+
+        return {odd ? bit : quinary, odd ? quinary : bit};
+    }
+    Ports cell_step(Cell cell, Ports input) {
+        const auto [time, xx] = cell;
+        if (time < 0 || time > extent.last || xx >= extent.end) {
+            return {};
+        }
+        if (time != 0) {
+            return advance(input, time);
+        }
+        const int digit =
+            xx < int(source.size())
+                ? static_cast<unsigned char>(source[std::size_t(xx)])
+                : 0;
+
+        return {
+            multiplier == 2 ? digit % quinary_base : digit / 2,
+            multiplier == 2 ? digit / quinary_base : digit % 2,
+        };
+    }
+    Ports fringe(const Table &table, Tile tile, Ports input) {
+        int ws[4]{};
+        int ns[4]{};
+        int es[4]{};
+        table.unpack(input.east, table.rad[chart][0], ws);
+        table.unpack(input.north, table.rad[chart][1], ns);
+        for (int row = 0; row < 4; ++row) {
+            int east = ws[row];
+            for (int col = 0; col < 4; ++col) {
+                const Cell cell{tile.wave + row + col, (4 * tile.index) + col};
+                const auto result = cell_step(cell, {east, ns[col]});
+                east = result.east;
+                ns[col] = result.north;
+                if (cell.time >= 0 && cell.time <= extent.last &&
+                    cell.position < extent.end && cell.time % 2 == 0) {
+                    capture(cell, multiplier == 2
+                                      ? east + (quinary_base * ns[col])
+                                      : (2 * east) + ns[col]);
+                }
+            }
+            es[row] = east;
+        }
+        return {
+            table.pack(es, table.rad[chart][0]),
+            table.pack(ns, table.rad[chart][1]),
+        };
+    }
+    Ports evaluate(const Table &table, Tile tile, bool needed,
+                   bool capture_wave) {
+        ++out.visits;
+        if (!needed) {
+            charge(3);
+            return {};
+        }
+        charge(visit_work);
+        const auto [wave, index] = tile;
+        const int west = index != 0 ? faces[std::size_t(index - 1)][0] : 0;
+        const int south = faces[std::size_t(index)][1];
+        if (wave > 0 && wave + tile_span <= extent.last && !capture_wave &&
+            (4 * index) + 3 < extent.end) {
+            if (west == 0 && south == 0) {
+                return {};
+            }
+            charge(1);
+            represent(std::uint64_t(tile_side) * tile_side);
+            ++out.tiles;
+            const auto [east, north] = table.eval(chart, {west, south});
+            return {east, north};
+        }
+        return fringe(table, tile, {west, south});
+    }
+    void run(int columns) {
+        charge((2U * std::uint64_t(columns)) +
+               (support.empty() ? 0U : support_work));
+        verify_support(support, multiplier);
+        faces.resize(std::size_t(columns));
         out.live_bytes = 2U * std::uint64_t(columns);
         for (std::size_t index = 0; index < demands.size(); ++index) {
             if (demands[index].tick >= 0) {
@@ -119,39 +309,21 @@ inline Result issue(std::string_view source, int multiplier,
                 out.live_bytes += std::uint64_t(demands[index].count);
             }
         }
-        const Table table(4, multiplier);
-        const int chart = multiplier == 2 ? 1 : 0;
-        auto capture = [&](int time, int position, int digit) {
-            for (std::size_t index = 0; index < demands.size(); ++index) {
-                const auto &want = demands[index];
-                if (want.tick != time) {
-                    continue;
-                }
-                if (position == want.unit) {
-                    charge(1);
-                    out.units[index] = digit;
-                }
-                if (position >= want.start &&
-                    position - want.start < want.count) {
-                    charge(1);
-                    out.digits[index][std::size_t(position - want.start)] =
-                        static_cast<char>(digit);
-                }
-            }
-        };
-        int live_lo = 0, live_hi = -1;
-        for (int wave = -4; wave <= last; wave += 4) {
+        const Table table({4, multiplier});
+
+        Span live{0, -1};
+        for (int wave = -4; wave <= extent.last; wave += 4) {
             bool capture_wave = false;
             for (const auto &digit : demands) {
-                capture_wave = capture_wave ||
-                               (digit.tick >= wave && digit.tick <= wave + 6);
+                capture_wave = capture_wave || (digit.tick >= wave &&
+                                                digit.tick <= wave + tile_span);
             }
             // Zero exterior cannot create wave nonzero port. Only the two
             // seed-intersecting waves can introduce new source support.
-            const int lo = wave <= 0 ? 0 : live_lo;
+            const int lo = wave <= 0 ? 0 : live.first;
             const int hi =
                 wave <= 0 ? std::min(columns - 1, int((source.size() + 7) / 4))
-                          : std::min(columns - 1, live_hi + 1);
+                          : std::min(columns - 1, live.last + 1);
             if (hi < lo) {
                 break;
             }
@@ -162,142 +334,62 @@ inline Result issue(std::string_view source, int multiplier,
             // 4*index+tick-wave >= value. Build the exact conservative tile
             // cover of both demand cones before touching their faces; the units
             // port has its own cone.
-            std::array<std::pair<int, int>, 4> cones{};
-            int cone_count = 0;
-            for (const auto &digit : demands) {
-                if (digit.tick < 0 || digit.tick < wave) {
-                    continue;
-                }
-                charge(4);
-                auto cover = [&](int first, int last_x) {
-                    const int lower = std::max(0, first - (digit.tick - wave));
-                    cones[std::size_t(cone_count++)] = {(lower + 3) / 4,
-                                                        last_x / 4};
-                };
-                cover(digit.start, digit.start + digit.count - 1);
-                cover(digit.unit, digit.unit);
-            }
-            int next_lo = columns, next_hi = -1;
-            auto store = [&](int index, int east, int north) {
+
+            const auto cones = cover(wave);
+            live = {columns, -1};
+            for (int index = hi; index >= lo; --index) {
+                const auto [east, north] = evaluate(
+                    table, {wave, index}, cones.contains(index), capture_wave);
                 faces[std::size_t(index)] = {
                     static_cast<std::uint8_t>(east),
                     static_cast<std::uint8_t>(north),
                 };
                 if (east != 0 || north != 0) {
-                    next_lo = std::min(next_lo, index);
-                    next_hi = std::max(next_hi, index);
+                    live.first = std::min(live.first, index);
+                    live.last = std::max(live.last, index);
                 }
-            };
-            for (int index = hi; index >= lo; --index) {
-                ++out.visits;
-                bool needed = false;
-                for (int slot = 0; slot < cone_count; ++slot) {
-                    const auto [first, last_column] = cones[std::size_t(slot)];
-                    needed = needed || (first <= index && index <= last_column);
-                }
-                if (!needed) {
-                    charge(
-                        3); // geometry visit and two zero writes; no face read
-                    store(index, 0, 0);
-                    continue;
-                }
-                charge(
-                    5); // visit, two reads, two writes (including zero faces)
-                const int position = 4 * index;
-                const int west =
-                    (index != 0) ? faces[std::size_t(index - 1)][0] : 0;
-                const int south = faces[std::size_t(index)][1];
-                if (wave > 0 && wave + 6 <= last && !capture_wave &&
-                    position + 3 < end) {
-                    if ((west == 0) && (south == 0)) {
-                        store(index, 0, 0);
-                        continue;
-                    }
-                    charge(1);
-                    represent(16);
-                    ++out.tiles;
-                    const auto [east, north] = table.eval(chart, west, south);
-                    store(index, east, north);
-                    continue;
-                }
-                int ws[4]{}, ns[4]{}, es[4]{};
-                table.unpack(west, table.rad[chart][0], ws);
-                table.unpack(south, table.rad[chart][1], ns);
-                for (int row = 0; row < 4; ++row) {
-                    int east = ws[row];
-                    for (int col = 0; col < 4; ++col) {
-                        const int time = wave + row + col, xx = position + col;
-                        int &north = ns[col];
-                        if (time < 0 || time > last || xx >= end) {
-                            east = 0;
-                            north = 0;
-                            continue;
-                        }
-                        if (time == 0) {
-                            const int digit = xx < int(source.size())
-                                                  ? static_cast<unsigned char>(
-                                                        source[std::size_t(xx)])
-                                                  : 0;
-                            east = multiplier == 2 ? digit % 5 : digit / 2;
-                            north = multiplier == 2 ? digit / 5 : digit % 2;
-                        } else {
-                            charge(1);
-                            represent(1);
-                            ++out.fringe;
-                            if (support.empty()) {
-                                const auto result = gate(
-                                    multiplier, 10 / multiplier,
-                                    ((time + chart) % 2) != 0, east, north);
-                                east = result.first;
-                                north = result.second;
-                            } else {
-                                const bool odd = (time % 2) != 0;
-                                const int rank = odd ? east : north,
-                                          half = odd ? north : east;
-                                const auto value = static_cast<unsigned char>(
-                                    support[(4U * (1U << unsigned(rank))) +
-                                            (1U << unsigned(half))]);
-                                const int bit =
-                                    std::countr_zero((unsigned(value) >> 5U));
-                                const int quinary =
-                                    std::countr_zero((unsigned(value) & 31U));
-                                east = odd ? bit : quinary;
-                                north = odd ? quinary : bit;
-                            }
-                        }
-                        if ((time % 2) == 0) {
-                            capture(time, xx,
-                                    multiplier == 2 ? east + (5 * north)
-                                                    : (2 * east) + north);
-                        }
-                    }
-                    es[row] = east;
-                }
-                // Even side: output face radices agree with input face
-                // radices of the adjacent square (alternating periods two).
-                store(index, table.pack(es, table.rad[chart][0]),
-                      table.pack(ns, table.rad[chart][1]));
             }
-            live_lo = next_lo;
-            live_hi = next_hi;
         }
+    }
+    void check() const {
         for (std::size_t index = 0; index < demands.size(); ++index) {
             if (demands[index].tick >= 0 &&
                 (out.units[index] < 0 ||
                  std::any_of(
                      out.digits[index].begin(), out.digits[index].end(),
                      [](char digit) {
-                         return static_cast<unsigned char>(digit) > 9U;
+                         return static_cast<unsigned char>(digit) > last_digit;
                      }))) {
                 throw std::logic_error("raw radix face was not captured");
             }
         }
-    } catch (const Refused &) {
-        out.digits = {};
-        out.units = {-1, -1};
-        out.refused = true;
     }
-    return out;
+};
+inline Result issue(std::string_view source, int multiplier,
+                    const std::array<Demand, 2> &demands, std::uint64_t cap,
+                    std::string_view support = {}) {
+
+    const auto extent = validate(source, multiplier, demands, support);
+    Sweep sweep{
+        source,
+        multiplier,
+        demands,
+        cap,
+        support,
+        extent,
+        multiplier == 2 ? 1 : 0,
+        {},
+        {},
+    };
+    try {
+        sweep.run((extent.end + 3) / 4);
+        sweep.check();
+    } catch (const Refused &) {
+        sweep.out.digits = {};
+        sweep.out.units = {-1, -1};
+        sweep.out.refused = true;
+    }
+    return std::move(sweep.out);
 }
 } // namespace reflected_multiply::raw_faces
 #endif

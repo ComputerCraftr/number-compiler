@@ -16,10 +16,8 @@ from devtools.checks.installed_distribution import wheel_package_bytes
 from devtools.verification.clang_carry_join import digest_bytes, git_source_bytes
 from devtools.verification.clang_carry_link import abi_options
 from devtools.verification.clang_xor_caller_ast import verify_xor_caller_ast
-from devtools.verification.clang_xor_seam import (
-    verify_xor_entry_capture,
-    verify_xor_seam,
-)
+from devtools.verification.clang_xor_entry import verify_xor_entry_capture
+from devtools.verification.clang_xor_seam import verify_xor_seam
 from devtools.verification.clang_xor_word_ast import (
     elaborate_octal_one_row,
     verify_octal_bit_width_qualification,
@@ -188,9 +186,9 @@ def verify_xor_binding_capture(
     if not isinstance(raw_params, list):
         raise ValueError("missing XOR typed parameters")
     params = cast(list[object], raw_params)
-    if len(params) < 2:
+    if len(params) < 3:
         raise ValueError("missing XOR typed parameters")
-    for raw_param in params[:2]:
+    for raw_param in (params[0], params[2]):
         if not isinstance(raw_param, dict):
             raise ValueError("missing XOR typed parameter")
         param = cast(dict[str, Any], raw_param)
@@ -224,22 +222,44 @@ def verify_xor_binding_capture(
     if not isinstance(raw_seam, dict):
         raise ValueError("missing XOR seam typed AST")
     seam_fields = cast(dict[str, object], raw_seam)
-    issue, band = seam_fields.get("issue"), seam_fields.get("band")
-    if not isinstance(issue, dict) or not isinstance(band, dict):
-        raise ValueError("missing XOR seam functions")
-    seam_issue = normalize_xor_source_locations(
-        cast(dict[str, Any], issue), capture_root
-    )
-    seam_band = normalize_xor_source_locations(cast(dict[str, Any], band), capture_root)
-    for function in (seam_issue, seam_band):
-        loc: object = function.get("loc")
+    required_seam = {
+        "issue",
+        "band",
+        "resolve",
+        "selected",
+        "populate",
+        "projection",
+        "query_type",
+        "band_type",
+        "read_state",
+    }
+    if set(seam_fields) != required_seam:
+        raise ValueError("missing or unexpected XOR seam functions")
+    seam_ast = {}
+    for name, node in seam_fields.items():
+        if not isinstance(node, dict):
+            raise ValueError("invalid XOR seam function")
+        normalized = normalize_xor_source_locations(
+            cast(dict[str, Any], node), capture_root
+        )
+        loc: object = normalized.get("loc")
         if (
             not isinstance(loc, dict)
             or cast(dict[str, object], loc).get("file") != XOR_QUERY
         ):
             raise ValueError("XOR seam declaration header mismatch")
+        seam_ast[name] = normalized
     verify_xor_seam(
-        seam_issue, seam_band, git_source_bytes(repo, "show", f"{commit}:{XOR_QUERY}")
+        seam_ast["issue"],
+        seam_ast["band"],
+        git_source_bytes(repo, "show", f"{commit}:{XOR_QUERY}"),
+        resolve=seam_ast["resolve"],
+        selected=seam_ast["selected"],
+        populate=seam_ast["populate"],
+        projection=seam_ast["projection"],
+        query_type=seam_ast["query_type"],
+        band_type=seam_ast["band_type"],
+        read_state=seam_ast["read_state"],
     )
     raw_entry: object = record.get("xor_entry_ast")
     if not isinstance(raw_entry, dict):
@@ -260,6 +280,11 @@ def verify_xor_binding_capture(
         ):
             raise ValueError("XOR entry declaration header mismatch")
     verify_xor_entry_capture(entry_ast)
+    if (
+        entry_ast["issue_source"] != seam_ast["issue"]
+        or entry_ast["SourceQuery"] != seam_ast["query_type"]
+    ):
+        raise ValueError("XOR entry and seam originate from different captures")
     location: object = tree.get("loc")
     if (
         not isinstance(location, dict)
@@ -388,7 +413,7 @@ def verify_xor_binding_capture(
         "wheel_member_sha256": link["output_sha256"],
         "ast": tree,
         "caller_ast": caller,
-        "seam_ast": {"issue": seam_issue, "band": seam_band},
+        "seam_ast": seam_ast,
         "entry_ast": entry_ast,
         "hol_digits": terms[0],
         "hol_outlet": terms[1],

@@ -246,16 +246,7 @@ def shared_quality_configs(
         .decode("utf-8")
         .split("\0")
     )
-    staged: dict[str, bytes] = {}
-    for name in (presets.MANIFEST, ".clang-format", ".clang-tidy", ".clangd"):
-        path = root / name
-        if path.is_symlink():
-            raise ValueError(f"pending native policy is linked: {name}")
-        if path.is_file():
-            staged[name] = path.read_bytes()
-    presets.guard(
-        set(tracked) - {""}, (root / "pyproject.toml").read_bytes(), python_only=staged
-    )
+    presets.guard(set(tracked) - {""}, (root / "pyproject.toml").read_bytes())
     with presets.configured(root) as paths:
         yield paths
 

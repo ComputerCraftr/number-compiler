@@ -20,6 +20,12 @@
 #include <vector>
 
 namespace reflected_multiply::dense {
+constexpr int kActionWordBits = 64;
+constexpr int kActionWorkLimit = 262144;
+constexpr int kActionMinimumBands = 128;
+constexpr int kActionMinimumWidth = 1024;
+constexpr int kActionWordSlots = 256;
+constexpr int kActionTrainThreshold = 512;
 
 // A dispatch owns this physical reflection for exactly one source. The
 // receivers still perform their own source, boundary and capacity checks.
@@ -53,17 +59,17 @@ class ReflectedSource {
 // Admit local repeated words even if the remainder is irregular. The exact
 // source interner and complete inlet equality are the proof on every hit.
 inline bool promising_macro_source(std::string_view seed, std::size_t ticks) {
-    if (ticks < 512) {
+    if (ticks < kActionTrainThreshold) {
         return false;
     }
     // Short sources have an authenticated long zero halo. Its full-band
     // fixed action remains profitable even when the nonzero orbit is not
     // periodic. Admit independently of repeated nonzero source words.
-    if (seed.size() < 128) {
-        return ticks >= 1024;
+    if (seed.size() < kActionMinimumBands) {
+        return ticks >= kActionMinimumWidth;
     }
     // At most 64 probes; repeated 16-digit blocks (including shifted motifs).
-    std::array<std::string_view, 64> seen{};
+    std::array<std::string_view, kActionWordBits> seen{};
     std::size_t used = 0;
     const auto blocks = seed.size() / 16;
     const auto probes = std::min<std::size_t>(blocks, 64);
@@ -98,17 +104,23 @@ inline bool promising_macro_source(std::string_view seed, std::size_t ticks) {
 inline std::optional<std::size_t> macro_refuse_after_bands;
 inline bool macro_test_invalid_width = false;
 #endif
-template <int M>
-void resume_raw_rectangle(RawDigits &out, std::size_t completed,
-                          std::size_t blocks, bool pmull,
-                          std::uint64_t &updates, MacroWork &work) {
-    for (auto block = completed; block < blocks; block += 64) {
+struct ResumeInput {
+    RawDigits &out;
+    std::size_t completed;
+    std::size_t blocks;
+    bool pmull;
+    std::uint64_t &updates;
+    MacroWork &work;
+};
+template <int M> void resume_raw_rectangle(ResumeInput input) {
+    const auto &[out, completed, blocks, pmull, updates, work] = input;
+    for (auto block = completed; block < blocks; block += kActionWordBits) {
         const auto lanes =
             static_cast<int>(std::min<std::size_t>(64, blocks - block));
         auto state = macro_detail::decode<M>(macro_detail::Port{});
         for (auto &digit : out) {
             digit = static_cast<std::uint8_t>(
-                digitplanes<M>(state, digit, lanes, true, pmull));
+                digitplanes<M>({state, digit, lanes, true, pmull}));
             ++updates;
         }
         ++work.bands;
@@ -131,7 +143,7 @@ macro_rectangle_numeric(std::string_view source, std::size_t blocks,
     std::size_t completed = 0;
     try {
         root = bank->source(source);
-        for (std::size_t block = 0; block < blocks; block += 64) {
+        for (std::size_t block = 0; block < blocks; block += kActionWordBits) {
             const auto lanes =
                 static_cast<int>(std::min<std::size_t>(64, blocks - block));
             // Reclaim unreachable output nodes at band boundaries. Retain
@@ -207,7 +219,7 @@ macro_rectangle_numeric(std::string_view source, std::size_t blocks,
                 "completed macro rectangle has invalid width");
         }
         bank.reset();
-        resume_raw_rectangle<M>(out, completed, blocks, pmull, updates, work);
+        resume_raw_rectangle<M>({out, completed, blocks, pmull, updates, work});
         return out;
     }
 }
@@ -308,13 +320,14 @@ template <int M>
 Plan plan(std::string_view source, std::size_t ticks, MacroWork &work) {
     Plan result;
     std::size_t previous = 0;
-    for (std::size_t position = 0; position + 64 <= source.size();) {
+    for (std::size_t position = 0;
+         position + kActionWordBits <= source.size();) {
         const auto candidate_period = period(source, position);
         if (!candidate_period) {
-            position += 64;
+            position += kActionWordBits;
             continue;
         }
-        auto end = position + 64;
+        auto end = position + kActionWordBits;
         while (end < source.size() &&
                source[end] == source[end - candidate_period]) {
             ++end;
@@ -326,7 +339,7 @@ Plan plan(std::string_view source, std::size_t ticks, MacroWork &work) {
         }
         position = end;
         previous = end;
-        if (end - start < ticks + 256) {
+        if (end - start < ticks + kActionWordSlots) {
             continue;
         }
         auto point = cartier::canonical(source.substr(start, candidate_period));
@@ -337,8 +350,8 @@ Plan plan(std::string_view source, std::size_t ticks, MacroWork &work) {
             if (result.graphs.size() == max_regions) {
                 return {};
             }
-            auto graph = cartier::close<M>(point.word, work.cartier_states,
-                                           work.cartier_cells);
+            auto graph = cartier::close<M>(
+                point.word, {work.cartier_states, work.cartier_cells});
             result.graphs.push_back({point.word, std::move(graph)});
             it = result.graphs.end() - 1;
         }
@@ -414,6 +427,102 @@ assemble(const Plan &plan, std::size_t clock, const macro_detail::Bank<M> &bank,
 // the finite source. Only unresolved seam roots enter the existing bank.
 // Their moving input cuts and outgoing live ports are derived directly
 // from graph powers. No intermediate protected interior is constructed.
+template <int M> struct CartierBandContext {
+    using Bank = macro_detail::Bank<M>;
+    std::unique_ptr<Bank> &bank;
+    std::vector<macro_detail::Id> &roots;
+    cartier_detail::Plan &plan;
+    MacroWork &work;
+    std::uint64_t &updates;
+    std::size_t width;
+    bool pmull;
+    std::size_t before;
+    std::size_t after;
+    int lanes;
+    void reclaim() {
+        auto fresh = std::make_unique<Bank>(width, pmull, work, updates);
+        auto imported = roots;
+        auto relocation = fresh->relocation(*bank);
+        for (auto &root : imported) {
+            if (root != 0U) {
+                root = fresh->import(*bank, root, relocation);
+#ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
+                macro_detail::cartier_test_fault(1);
+#endif
+            }
+        }
+        fresh->retain_live(*bank, relocation);
+        roots = std::move(imported);
+        bank = std::move(fresh);
+        ++work.reclaims;
+    }
+    void evaluate() {
+        auto regions = cartier_detail::band(plan, before, before);
+        std::vector<macro_detail::Id> next;
+        next.reserve(roots.size());
+        for (std::size_t root_index = 0; root_index < roots.size();
+             ++root_index) {
+            auto root = roots[root_index];
+            if (root_index < regions.size()) {
+                // The seam grows only by its newly exposed source
+                // fringe. Obtain this exact slice by orbit phase;
+                // do not build the rest of the protected interior.
+                root = bank->extend(root, bank->width(root) + after - before,
+                                    regions[root_index], before);
+            }
+            const auto inlet =
+                root_index != 0U ? regions[root_index - 1].template outlet<M>({
+                                       plan.regions[root_index - 1].end,
+                                       lanes,
+                                       work,
+                                   })
+                                 : macro_detail::Port{};
+            next.push_back(root != 0U ? bank->apply(root, inlet, lanes).output
+                                      : 0);
+#ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
+            macro_detail::cartier_test_fault(2);
+#endif
+        }
+#ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
+        // Enter the reclaim path to test failure midway through import.
+        if (macro_detail::cartier_fault == 1) {
+            macro_detail::cartier_test_fault(1);
+        }
+#endif
+        roots = std::move(next);
+    }
+};
+template <int M> struct InitialRoots {
+    cartier_detail::Plan &plan;
+    std::string &padded_source;
+    std::unique_ptr<macro_detail::Bank<M>> &bank;
+    std::vector<macro_detail::Id> &roots;
+    std::size_t width;
+};
+template <int M> void build_initial_roots(InitialRoots<M> input) {
+    const auto &[plan, padded_source, bank, roots, width] = input;
+    std::size_t cursor = 0;
+    for (const auto &region : plan.regions) {
+        roots.push_back(
+            region.begin == cursor
+                ? 0
+                : bank->source(std::string_view(padded_source)
+                                   .substr(cursor, region.begin - cursor)));
+        cursor = region.end;
+    }
+    roots.push_back(
+        cursor == width
+            ? 0
+            : bank->source(std::string_view(padded_source).substr(cursor)));
+}
+inline std::size_t covered_columns(const cartier_detail::Plan &plan,
+                                   std::size_t ticks) {
+    std::size_t covered = 0;
+    for (const auto &region : plan.regions) {
+        covered += region.end - region.begin - ticks;
+    }
+    return covered;
+}
 template <int M>
 std::optional<RawDigits>
 try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
@@ -427,7 +536,7 @@ try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
     // requests; no eager dense cutover is forced on those sources. This
     // is a measured scheduling gate, separate from the exact proof guard.
     const std::size_t width_ratio = (M == 5 && ticks >= 4096) ? 8 : 4;
-    if (ticks < 1024 || seed.size() < width_ratio * ticks ||
+    if (ticks < kActionMinimumWidth || seed.size() < width_ratio * ticks ||
         !(source_promising ? *source_promising
                            : promising_macro_source(seed, ticks))) {
         return std::nullopt;
@@ -444,18 +553,15 @@ try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
     static_assert(
         ((cartier_detail::max_regions + 1) * sizeof(macro_detail::BandRegion)) +
             (cartier_detail::max_regions * cartier::max_states *
-             (sizeof(cartier::Point) + 128 +
+             (sizeof(cartier::Point) + kActionMinimumBands +
               sizeof(std::vector<std::uint16_t>))) <=
-        262144);
+        kActionWorkLimit);
     // Include simultaneous committed/imported root vectors explicitly.
     const std::uint64_t overhead =
         262144 + (8 * width) +
         (2 * (cartier_detail::max_regions + 1) * sizeof(macro_detail::Id));
     work.bytes = std::max(work.bytes, overhead);
-    std::size_t covered = 0;
-    for (const auto &region : plan.regions) {
-        covered += region.end - region.begin - ticks;
-    }
+    const auto covered = covered_columns(plan, ticks);
     if (covered < width / 3) {
         return std::nullopt;
     }
@@ -472,84 +578,25 @@ try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
         // Only unresolved seam roots are retained. At t=0 their right
         // cuts are the original periodic-run starts, and every other
         // left cut is the preceding run's fixed right endpoint.
-        std::size_t cursor = 0;
-        for (const auto &region : plan.regions) {
-            roots.push_back(
-                region.begin == cursor
-                    ? 0
-                    : bank->source(std::string_view(padded_source)
-                                       .substr(cursor, region.begin - cursor)));
-            cursor = region.end;
-        }
-        roots.push_back(
-            cursor == width
-                ? 0
-                : bank->source(std::string_view(padded_source).substr(cursor)));
-        for (std::size_t block = 0; block < ticks / 4; block += 64) {
+        build_initial_roots<M>({plan, padded_source, bank, roots, width});
+        for (std::size_t block = 0; block < ticks / 4;
+             block += kActionWordBits) {
             const auto lanes = static_cast<int>(
                 std::min<std::size_t>(64, (ticks / 4) - block));
-            const auto before = 4 * block,
-                       after = before + (4 * static_cast<std::size_t>(lanes));
-            auto reclaim = [&] {
-                auto fresh =
-                    std::make_unique<Bank>(width, pmull, work, updates);
-                auto imported = roots;
-                auto relocation = fresh->relocation(*bank);
-                for (auto &root : imported) {
-                    if (root) {
-                        root = fresh->import(*bank, root, relocation);
-#ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
-                        macro_detail::cartier_test_fault(1);
-#endif
-                    }
-                }
-                fresh->retain_live(*bank, relocation);
-                roots = std::move(imported);
-                bank = std::move(fresh);
-                ++work.reclaims;
-            };
-            auto evaluate = [&] {
-                auto regions = cartier_detail::band(plan, before, before);
-                std::vector<macro_detail::Id> next;
-                next.reserve(roots.size());
-                for (std::size_t root_index = 0; root_index < roots.size();
-                     ++root_index) {
-                    auto root = roots[root_index];
-                    if (root_index < regions.size()) {
-                        // The seam grows only by its newly exposed source
-                        // fringe. Obtain this exact slice by orbit phase;
-                        // do not build the rest of the protected interior.
-                        root = bank->extend(root,
-                                            bank->width(root) + after - before,
-                                            regions[root_index], before);
-                    }
-                    const auto inlet =
-                        root_index
-                            ? regions[root_index - 1].template outlet<M>(
-                                  plan.regions[root_index - 1].end, lanes, work)
-                            : macro_detail::Port{};
-                    next.push_back(root ? bank->apply(root, inlet, lanes).output
-                                        : 0);
-#ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
-                    macro_detail::cartier_test_fault(2);
-#endif
-                }
-#ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
-                // Enter the reclaim path to test failure midway through import.
-                if (macro_detail::cartier_fault == 1) {
-                    macro_detail::cartier_test_fault(1);
-                }
-#endif
-                roots = std::move(next);
+            const auto before = 4 * block;
+            const auto after = before + (4 * static_cast<std::size_t>(lanes));
+            CartierBandContext<M> band_context{
+                bank,  roots, plan,   work,  updates,
+                width, pmull, before, after, lanes,
             };
             if (block && bank->pressure()) {
-                reclaim();
+                band_context.reclaim();
             }
             try {
-                evaluate();
+                band_context.evaluate();
             } catch (const macro_detail::Refused &) {
-                reclaim();
-                evaluate();
+                band_context.reclaim();
+                band_context.evaluate();
             }
             completed += static_cast<std::size_t>(lanes);
             work.committed_blocks = completed;
@@ -596,8 +643,8 @@ try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
                 "completed cartier rectangle has invalid width");
         }
         bank.reset();
-        resume_raw_rectangle<M>(out, completed, ticks / 4, pmull, updates,
-                                work);
+        resume_raw_rectangle<M>(
+            {out, completed, ticks / 4, pmull, updates, work});
         work.cartier_regions = plan.regions.size();
         work.cartier_digits = covered;
         return out;

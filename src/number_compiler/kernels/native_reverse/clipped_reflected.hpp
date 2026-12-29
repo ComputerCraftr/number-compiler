@@ -8,12 +8,19 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 
 namespace reflected_multiply::clipped_detail {
 constexpr int INLET = 434;
 constexpr int PERIOD = 1728;
 constexpr int SLOTS = 112;
 constexpr int EXTENT = 436;
+constexpr int side = 4;
+constexpr int span = 2 * (side - 1);
+constexpr int prior_cut = 412;
+constexpr int cut_end = 416;
+constexpr unsigned nibble_mask = 15U;
+constexpr int lane_size = 6;
 
 struct Range {
     int low, high;
@@ -39,151 +46,194 @@ struct State {
         const unsigned value =
             static_cast<unsigned char>(packed[std::size_t(position / 2)]);
         const unsigned shift = position % 2 == 0 ? 0U : 4U;
-        return int((value >> shift) & 15U);
+        return int((value >> shift) & nibble_mask);
     }
 };
 
 struct Answer {
-    std::array<std::array<std::uint8_t, 6>, 2> lanes{};
+    std::array<std::array<std::uint8_t, lane_size>, 2> lanes{};
     std::uint64_t cells = 0, tiles = 0, faces = 0;
 };
 
-inline Answer run(State &state, int offset, int start) {
-    static const Table atlas(4, 2);
-    const int prior = (offset + PERIOD - 2) % PERIOD;
-    const int end = std::max(offset, prior);
-    Answer answer;
-    for (int wave = (EXTENT - 6 + 3) / 4; (4 * wave) - EXTENT <= end; ++wave) {
-        const int base = (4 * wave) - EXTENT;
-        int xmin = EXTENT + end + 4, xmax = -1;
-        int interior_low = 0, interior_high = EXTENT + end + 4;
-        for (int tick = std::max(0, base); tick <= std::min(end, base + 6);
-             ++tick) {
-            const Range current = range(tick);
-            xmin = std::min(xmin, current.low);
-            xmax = std::max(xmax, current.high);
-            interior_low = std::max(interior_low, current.low);
-            interior_high = std::min(interior_high, current.high);
-        }
-        std::array<int, 4> marked{-1, -1, -1, -1};
-        for (int lane = 0; lane < 2; ++lane) {
-            const int tick = lane == 0 ? offset : prior;
-            if (tick < base || tick > base + 6) {
+struct Request {
+    int offset;
+    int start;
+};
+struct Lane {
+    int tick;
+    int cut;
+    int count;
+};
+struct Cover {
+    Range occupied;
+    Range interior;
+};
+inline Cover cover(Range ticks) {
+    Cover result{{EXTENT + PERIOD + side, -1}, {0, EXTENT + PERIOD + side}};
+    for (int tick = std::max(0, ticks.low); tick <= ticks.high; ++tick) {
+        const auto current = range(tick);
+        result.occupied.low = std::min(result.occupied.low, current.low);
+        result.occupied.high = std::max(result.occupied.high, current.high);
+        result.interior.low = std::max(result.interior.low, current.low);
+        result.interior.high = std::min(result.interior.high, current.high);
+    }
+    return result;
+}
+inline std::size_t slot(int value) { return std::size_t(value % SLOTS); }
+struct Cell {
+    int tick;
+    int position;
+};
+struct Wave {
+    int base;
+    Range interior;
+    Range prior;
+    std::array<int, 4> marked{-1, -1, -1, -1};
+    bool full(int tile, int end) const {
+        const int column = tile * side;
+        return base > 0 && base + span <= end && column >= interior.low &&
+               column + side - 1 <= interior.high && tile != marked[0] &&
+               tile != marked[1] && tile != marked[1] - 1 &&
+               tile != marked[2] && tile != marked[3] && tile != marked[3] - 1;
+    }
+};
+struct Receiver {
+    State &state;
+    const Table &atlas;
+    std::array<Lane, 2> lanes;
+    int end;
+    Answer answer{};
+
+    void capture(Cell cell, int digit) {
+        for (std::size_t index = 0; index < lanes.size(); ++index) {
+            const auto &lane = lanes[index];
+            if (cell.tick != lane.tick) {
                 continue;
             }
-            const int high = range(tick).high;
-            const int cut = lane == 0 ? start : 412;
-            marked[2 * std::size_t(lane)] = high / 4;
-            marked[(2 * std::size_t(lane)) + 1] = (high - cut) / 4;
+            const int position = range(cell.tick).high - cell.position;
+            if (position == 0) {
+                answer.lanes[index][0] = std::uint8_t(digit);
+            }
+            if (position >= lane.cut && position < lane.cut + lane.count) {
+                answer.lanes[index][std::size_t(1 + position - lane.cut)] =
+                    std::uint8_t(digit);
+            }
         }
-        if (xmax < 0) {
-            continue;
+    }
+    int read(Cell cell, BoundaryRanks input) {
+        if (cell.tick == 0) {
+            return cell.position < INLET
+                       ? state.digit(INLET - 1 - cell.position)
+                       : 0;
         }
-        const int low = std::max(0, xmin / 4), high = std::min(wave, xmax / 4);
+        if (cell.tick < 0 || cell.tick > end) {
+            return 0;
+        }
+        const auto active = range(cell.tick);
+        if (cell.position < active.low || cell.position > active.high) {
+            return 0;
+        }
+        ++answer.cells;
+        return cell.tick % 2 != 0 ? (2 * input.south) + input.west
+                                  : (2 * input.west) + input.south;
+    }
+    std::pair<int, int> fringe(Cell origin, BoundaryRanks input) {
+        int left[side]{};
+        int bottom[side]{};
+        int east[side]{};
+        atlas.unpack(input.west, atlas.rad[0][0], left);
+        atlas.unpack(input.south, atlas.rad[0][1], bottom);
+        for (int row = 0; row < side; ++row) {
+            int carry = left[row];
+            for (int index = 0; index < side; ++index) {
+                const Cell cell{
+                    origin.tick + index + row,
+                    origin.position + index,
+                };
+                const int digit = read(cell, {carry, bottom[index]});
+                capture(cell, digit);
+                const bool odd = cell.tick % 2 != 0;
+                carry = odd ? digit % five_factor : digit / five_factor;
+                bottom[index] = odd ? digit / five_factor : digit % five_factor;
+            }
+            east[row] = carry;
+        }
+        return {atlas.pack(east, atlas.rad[0][0]),
+                atlas.pack(bottom, atlas.rad[0][1])};
+    }
+    void visit(const Wave &wave, int tile) {
+        const auto [low, high] = wave.prior;
+        const int west =
+            tile > low && tile <= high + 1 ? state.east[slot(tile)] : 0;
+        const int south =
+            tile >= low && tile <= high ? state.north[slot(tile)] : 0;
+        answer.faces += 4;
+        const bool full = wave.full(tile, end);
+        const auto [east, north] =
+            full ? atlas.eval(0, {west, south})
+                 : fringe({wave.base, tile * side}, {west, south});
+        if (full) {
+            ++answer.tiles;
+            answer.cells += std::uint64_t(side) * side;
+        }
+        state.east[slot(tile + 1)] = std::uint8_t(east);
+        state.north[slot(tile)] = std::uint8_t(north);
+    }
+    void sweep(int index) {
+        const int base = (side * index) - EXTENT;
+        const auto current = cover({base, std::min(end, base + span)});
+        if (current.occupied.high < 0) {
+            return;
+        }
+        const int low = std::max(0, current.occupied.low / side);
+        const int high = std::min(index, current.occupied.high / side);
         if (high - low + 2 > SLOTS) {
             throw std::runtime_error("clipped reflected rank bound exceeded");
         }
-        int previous_low = EXTENT + end + 4, previous_high = -1;
-        for (int tick = std::max(0, base - 4); tick <= std::min(end, base + 2);
-             ++tick) {
-            const Range current = range(tick);
-            previous_low = std::min(previous_low, current.low);
-            previous_high = std::max(previous_high, current.high);
-        }
-        const int prior_low = std::max(0, previous_low / 4);
-        const int prior_high = std::min(wave - 1, previous_high / 4);
-        const auto slot = [](int value) { return std::size_t(value % SLOTS); };
-        for (int tile = high; tile >= low; --tile) {
-            const int column = tile * 4;
-            int west = tile > prior_low && tile <= prior_high + 1
-                           ? state.east[slot(tile)]
-                           : 0;
-            int south = tile >= prior_low && tile <= prior_high
-                            ? state.north[slot(tile)]
-                            : 0;
-            answer.faces += 4;
-            const bool full =
-                base > 0 && base + 6 <= end && column >= interior_low &&
-                column + 3 <= interior_high && tile != marked[0] &&
-                tile != marked[1] && tile != marked[1] - 1 &&
-                tile != marked[2] && tile != marked[3] && tile != marked[3] - 1;
-            if (full) {
-                const auto [east, north] = atlas.eval(0, west, south);
-                state.east[slot(tile + 1)] = std::uint8_t(east);
-                state.north[slot(tile)] = std::uint8_t(north);
-                ++answer.tiles;
-                answer.cells += 16;
+        const auto prior =
+            cover({base - side, std::min(end, base + span - side)}).occupied;
+        Wave wave{
+            base,
+            current.interior,
+            {
+                std::max(0, prior.low / side),
+                std::min(index - 1, prior.high / side),
+            },
+        };
+        for (std::size_t lane = 0; lane < lanes.size(); ++lane) {
+            const auto &port = lanes[lane];
+            if (port.tick < base || port.tick > base + span) {
                 continue;
             }
-            std::array<std::uint8_t, 4> left{}, bottom{};
-            for (int index = 0; index < 4; ++index) {
-                int radix = index % 2 != 0 ? 2 : 5;
-                left[std::size_t(index)] = std::uint8_t(west % radix);
-                west /= radix;
-                radix = 10 / radix;
-                bottom[std::size_t(index)] = std::uint8_t(south % radix);
-                south /= radix;
-            }
-            unsigned east_rank = 0, east_radix = 1;
-            for (int row = 0; row < 4; ++row) {
-                int carry = left[std::size_t(row)];
-                for (int index = 0; index < 4; ++index) {
-                    const int position_index = column + index;
-                    const int tick = base + index + row;
-                    const bool phase = tick % 2 != 0;
-                    int digit = 0;
-                    if (tick == 0) {
-                        if (position_index < INLET) {
-                            digit = state.digit(INLET - 1 - position_index);
-                        }
-                    } else if (tick > 0 && tick <= end) {
-                        const Range active = range(tick);
-                        if (position_index >= active.low &&
-                            position_index <= active.high) {
-                            digit =
-                                phase
-                                    ? (2 * bottom[std::size_t(index)]) + carry
-                                    : (2 * carry) + bottom[std::size_t(index)];
-                            ++answer.cells;
-                        }
-                    }
-                    if (tick == offset || tick == prior) {
-                        const Range active = range(tick);
-                        for (int lane = 0; lane < 2; ++lane) {
-                            if (tick != (lane == 0 ? offset : prior)) {
-                                continue;
-                            }
-                            const int cut = lane == 0 ? start : 412;
-                            const int count = lane == 0 ? 416 - start : 3;
-                            if (position_index == active.high) {
-                                answer.lanes[std::size_t(lane)][0] =
-                                    std::uint8_t(digit);
-                            }
-                            const int position = active.high - position_index;
-                            if (position >= cut && position < cut + count) {
-                                answer.lanes[std::size_t(lane)]
-                                            [std::size_t(1 + position - cut)] =
-                                    std::uint8_t(digit);
-                            }
-                        }
-                    }
-                    carry = phase ? digit % 5 : digit / 5;
-                    bottom[std::size_t(index)] =
-                        std::uint8_t(phase ? digit / 5 : digit % 5);
-                }
-                east_rank += east_radix * unsigned(carry);
-                east_radix *= row % 2 != 0 ? 2U : 5U;
-            }
-            unsigned north_rank = 0, north_radix = 1;
-            for (int index = 0; index < 4; ++index) {
-                north_rank += north_radix * bottom[std::size_t(index)];
-                north_radix *= index % 2 != 0 ? 5U : 2U;
-            }
-            state.east[slot(tile + 1)] = std::uint8_t(east_rank);
-            state.north[slot(tile)] = std::uint8_t(north_rank);
+            const int last = range(port.tick).high;
+            wave.marked[2 * lane] = last / side;
+            wave.marked[(2 * lane) + 1] = (last - port.cut) / side;
+        }
+        for (int tile = high; tile >= low; --tile) {
+            visit(wave, tile);
         }
     }
-    return answer;
+};
+inline Answer run(State &state, Request request) {
+    static const Table atlas({side, 2});
+    const int prior = (request.offset + PERIOD - 2) % PERIOD;
+    const int end = std::max(request.offset, prior);
+    Receiver receiver{
+        state,
+        atlas,
+        {
+            {
+                {request.offset, request.start, cut_end - request.start},
+                {prior, prior_cut, 3},
+            },
+        },
+        end,
+    };
+    for (int wave = (EXTENT - span + side - 1) / side;
+         (side * wave) - EXTENT <= end; ++wave) {
+        receiver.sweep(wave);
+    }
+    return receiver.answer;
 }
 } // namespace reflected_multiply::clipped_detail
 #endif

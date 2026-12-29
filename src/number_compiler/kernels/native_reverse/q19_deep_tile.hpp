@@ -12,6 +12,21 @@
 #include <utility>
 
 namespace causal_add::q19_tile::deep {
+constexpr unsigned kDeepClockShift = 8U;
+constexpr int kDeepShortDepth = 8;
+constexpr int kDeepLongDepth = 16;
+constexpr int kDeepByteDivisor = 128;
+constexpr int kDeepByteRound = 127;
+constexpr int kDeepWordBits = 64;
+constexpr int kDeepPlaneCount = 5;
+constexpr int kDeepSampleCount = 32;
+constexpr int kDeepLastSample = 31;
+constexpr int kDeepHashRotate = 7;
+constexpr unsigned kDeepHashShiftThree = 31U;
+constexpr std::uint64_t kDeepHashFactorTwo = 0x94d049bb133111ebULL;
+constexpr unsigned kDeepHashShiftTwo = 27U;
+constexpr std::uint64_t kDeepHashFactorOne = 0xbf58476d1ce4e5b9ULL;
+constexpr unsigned kDeepHashShiftOne = 30U;
 // Coordinates outside [lo,hi) have no authority at the receiving cut.
 struct Key {
     Planes input;
@@ -29,17 +44,17 @@ struct Slot {
     Response response;
     bool used;
 };
-using Memo = std::array<Slot, 16>;
+using Memo = std::array<Slot, kDeepLongDepth>;
 
 inline Word spread(Word value) {
-    value = (value ^ (value >> 30U)) * 0xbf58476d1ce4e5b9ULL;
-    value = (value ^ (value >> 27U)) * 0x94d049bb133111ebULL;
-    return value ^ (value >> 31U);
+    value = (value ^ (value >> kDeepHashShiftOne)) * kDeepHashFactorOne;
+    value = (value ^ (value >> kDeepHashShiftTwo)) * kDeepHashFactorTwo;
+    return value ^ (value >> kDeepHashShiftThree);
 }
 inline Slot &locate(Memo &memo, const Key &key) {
     Word hash = 0;
     for (auto plane : key.input) {
-        hash = std::rotl(hash, 7) ^ plane;
+        hash = std::rotl(hash, kDeepHashRotate) ^ plane;
     }
     return memo[spread(hash) % memo.size()];
 }
@@ -49,7 +64,7 @@ inline Key cone(const Field &field, std::size_t start, unsigned clock,
         field.source(start),
         clock,
         std::uint8_t(depth),
-        std::uint8_t(std::min<std::size_t>(64, field.width - start)),
+        std::uint8_t(std::min<std::size_t>(kDeepWordBits, field.width - start)),
         std::uint8_t(span),
         start == 0,
     };
@@ -58,10 +73,11 @@ inline Key cone(const Field &field, std::size_t start, unsigned clock,
 inline bool repeated(const Field &field, Memo &memo) {
     const auto cores = (field.width + 31U) / 32U;
     unsigned hits = 0;
-    for (unsigned column = 0; column < 32; ++column) {
-        const auto lo = column * cores / 32, hi = (column + 1) * cores / 32;
+    for (unsigned column = 0; column < kDeepSampleCount; ++column) {
+        const auto lo = column * cores / 32;
+        const auto hi = (column + 1) * cores / 32;
         std::size_t index = 0;
-        if (column == 31) {
+        if (column == kDeepLastSample) {
             index = cores - 1;
         } else if (column != 0) {
             index = lo + (spread(field.width + column) % (hi - lo));
@@ -79,7 +95,7 @@ inline bool repeated(const Field &field, Memo &memo) {
     for (auto &slot : memo) {
         slot.used = false;
     }
-    return hits >= 16;
+    return hits >= kDeepLongDepth;
 }
 inline bool long_equal(const Field &field) {
     unsigned tail = 0;
@@ -87,27 +103,35 @@ inline bool long_equal(const Field &field) {
         const auto count = unsigned(
             std::min<std::size_t>(64, ((field.width + 1) / 2) - (64 * index)));
         const Word equal = border::equal(field.words[index]) & ones(count);
-        if (tail + unsigned(std::countr_one(equal)) >= 32) {
+        if (tail + unsigned(std::countr_one(equal)) >= kDeepSampleCount) {
             return true;
         }
         auto chain = equal;
-        for (unsigned shift_value = 1; shift_value <= 16; shift_value *= 2) {
+        for (unsigned shift_value = 1; shift_value <= kDeepLongDepth;
+             shift_value *= 2) {
             chain &= chain >> shift_value;
         }
         if (chain != 0) {
             return true;
         }
-        tail = unsigned(std::countl_one(equal << (64 - count)));
+        tail = unsigned(std::countl_one(equal << (kDeepWordBits - count)));
     }
     return false;
 }
-inline int clock_for(const Field &field, unsigned depth, int issued) {
+struct ClockInput {
+    const Field &field;
+    unsigned depth;
+    int issued;
+};
+inline int clock_for(ClockInput input) {
+    const auto &[field, depth, issued] = input;
     auto face = field.source(0);
-    int lo = 0, hi = 64;
+    int lo = 0;
+    int hi = kDeepWordBits;
     unsigned clock = 0;
     Work local{};
     for (unsigned offset = 0; offset < depth; offset += 4) {
-        if (hi < 8) {
+        if (hi < kDeepShortDepth) {
             return -1;
         }
         const int code =
@@ -175,8 +199,8 @@ inline bool stage(const Field &input, Field &output, unsigned depth,
         if (start >= (input.width + 1) / 2) {
             return false;
         }
-        const auto local = unsigned(offset - start),
-                   count = unsigned(std::min<std::size_t>(span, half - offset));
+        const auto local = unsigned(offset - start);
+        const auto count = unsigned(std::min<std::size_t>(span, half - offset));
         const auto key = cone(input, start, clock, depth, span);
         Slot *slot = (memo != nullptr) ? &locate(*memo, key) : nullptr;
         Response response{};
@@ -193,21 +217,29 @@ inline bool stage(const Field &input, Field &output, unsigned depth,
         if (response.lo > int(local) || response.hi < int(local + count)) {
             return false;
         }
-        for (unsigned second = 0; second < 5; ++second) {
-            output.words[offset / 64][second] |=
+        for (unsigned second = 0; second < kDeepPlaneCount; ++second) {
+            output.words[offset / kDeepWordBits][second] |=
                 ((response.output[second] >> local) & ones(count))
-                << (offset % 64);
+                << (offset % kDeepWordBits);
         }
     }
     return true;
 }
 inline Word bytes(std::size_t width) {
-    return ((width + 127) / 128) * sizeof(Planes);
+    return ((width + kDeepByteRound) / kDeepByteDivisor) * sizeof(Planes);
 }
 // Start every attempt from the original source. A second eight-step
 // refusal drops both scratch fields before the original four-step route.
-inline int attempt(const Field &input, Field &published, int issued, Word cap,
-                   Work &work, Stats &stats) {
+struct AttemptInput {
+    const Field &input;
+    Field &published;
+    int issued;
+    Word cap;
+    Work &work;
+    Stats &stats;
+};
+inline int attempt(AttemptInput args) {
+    const auto &[input, published, issued, cap, work, stats] = args;
     Field output(0);
     // The existing receipt counts four-tick bands even for a fused action.
     auto publish = [&](int clock) {
@@ -222,9 +254,9 @@ inline int attempt(const Field &input, Field &published, int issued, Word cap,
         Memo memo{};
         work.peak_bytes = std::max(work.peak_bytes, base + sizeof(Memo));
         if (repeated(input, memo) && !long_equal(input)) {
-            const int clock = clock_for(input, 16, issued);
-            if (clock >= 0 &&
-                stage(input, output, 16, unsigned(clock), &memo, work, stats)) {
+            const int clock = clock_for({input, 16, issued});
+            if (clock >= 0 && stage(input, output, kDeepLongDepth,
+                                    unsigned(clock), &memo, work, stats)) {
                 ++stats.sixteen;
                 return publish(clock);
             }
@@ -238,16 +270,16 @@ inline int attempt(const Field &input, Field &published, int issued, Word cap,
     }
     work.peak_bytes = std::max(work.peak_bytes, short_bytes);
     Field middle(0);
-    const int low = clock_for(input, 8, issued);
-    if (low >= 0 &&
-        stage(input, middle, 8, unsigned(low), nullptr, work, stats)) {
-        const int high = clock_for(middle, 8, -1);
-        if (high >= 0 &&
-            stage(middle, output, 8, unsigned(high), nullptr, work, stats)) {
+    const int low = clock_for({input, 8, issued});
+    if (low >= 0 && stage(input, middle, kDeepShortDepth, unsigned(low),
+                          nullptr, work, stats)) {
+        const int high = clock_for({middle, 8, -1});
+        if (high >= 0 && stage(middle, output, kDeepShortDepth, unsigned(high),
+                               nullptr, work, stats)) {
             stats.eight += 2;
-            return publish(
-                static_cast<int>(static_cast<unsigned>(low) |
-                                 (static_cast<unsigned>(high) << 8U)));
+            return publish(static_cast<int>(
+                static_cast<unsigned>(low) |
+                (static_cast<unsigned>(high) << kDeepClockShift)));
         }
     }
     ++stats.refusals;

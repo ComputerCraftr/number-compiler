@@ -18,7 +18,18 @@ struct Pair {
     Port high;
 };
 
-constexpr Pair pair(int previous, int current, int radix, int multiplier) {
+struct PairInput {
+    int previous;
+    int current;
+    int radix;
+    int multiplier;
+};
+
+constexpr Pair pair(const PairInput &input) {
+    const int previous = input.previous;
+    const int current = input.current;
+    const int radix = input.radix;
+    const int multiplier = input.multiplier;
     const int divisor = radix / multiplier;
     const int lp = previous % radix;
     const int hp = previous / radix;
@@ -42,8 +53,16 @@ constexpr std::uint8_t token(const Port &port, int multiplier, int divisor) {
         (((((port.c1 * multiplier) + port.c2) * divisor) + port.r1) * divisor) +
         port.r2);
 }
-constexpr Port decode(std::uint8_t encoded, int multiplier, int divisor) {
-    int rest = encoded;
+struct DecodeInput {
+    std::uint8_t encoded;
+    int multiplier;
+    int divisor;
+};
+
+constexpr Port decode(const DecodeInput &input) {
+    const int multiplier = input.multiplier;
+    const int divisor = input.divisor;
+    int rest = input.encoded;
     const int r2 = rest % divisor;
     rest /= divisor;
     const int r1 = rest % divisor;

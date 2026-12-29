@@ -30,9 +30,9 @@ template <int M> void controls(unsigned seed) {
             const auto inlet = macro_detail::encode<M>(state, lanes);
             auto expected = source;
             for (auto &digit : expected) {
-                digit =
-                    static_cast<char>('0' + digitplanes<M>(state, digit - '0',
-                                                           lanes, true, false));
+                digit = static_cast<char>(
+                    '0' +
+                    digitplanes<M>({state, digit - '0', lanes, true, false}));
             }
             MacroWork work;
             std::uint64_t updates = 0;
@@ -193,7 +193,7 @@ static void periodic_transaction_controls() {
     interrupted.pointed = "7";
     std::size_t collision = 33;
     const auto bucket = [](std::size_t width) {
-        return macro_detail::mix(macro_detail::mix(0, width), 0) % 512;
+        return macro_detail::mix({macro_detail::mix({0, width}), 0}) % 512;
     };
     while (bucket(collision) != bucket(32)) {
         ++collision;
@@ -218,7 +218,7 @@ static void periodic_collision_controls() {
     macro_detail::RegionWordMemo memo;
     std::size_t first = 0, second = 1;
     const auto bucket = [](std::size_t width) {
-        return macro_detail::mix(macro_detail::mix(0, width), 7) % 512;
+        return macro_detail::mix({macro_detail::mix({0, width}), 7}) % 512;
     };
     while (bucket(first) != bucket(second)) {
         ++second;

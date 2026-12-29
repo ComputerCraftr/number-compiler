@@ -53,9 +53,9 @@ template <int Multiplier> static void check_wave_receivers() {
         double setup = 0;
         const auto numeric =
             reflected_multiply::dense::four_tick_wave_numeric<Multiplier>(
-                "1001", ticks, updates, front_columns, front_probes,
-                train_columns, train_words_skipped, train_ready_lookups,
-                front_table_bytes, setup, false);
+                {"1001", ticks, updates, front_columns, front_probes,
+                 train_columns, train_words_skipped, train_ready_lookups,
+                 front_table_bytes, setup, false});
         const std::array<std::uint64_t, 7> counts{
             updates,           front_columns,       front_probes,
             train_columns,     train_words_skipped, train_ready_lookups,

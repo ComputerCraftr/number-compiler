@@ -11,6 +11,15 @@
 #include <vector>
 
 namespace reflected_multiply {
+constexpr int kPointedHalfRadix = 5;
+constexpr int kPointedDecimalBase = 10;
+constexpr unsigned kPointedMaxDigit = 9U;
+constexpr unsigned kPointedKiB = 1024U;
+constexpr int kPointedMiBCount = 8;
+constexpr int kPointedPairLimit = 16384;
+constexpr int kPointedWidthLimit = 4096;
+constexpr int kPointedMinimumSource = 5;
+constexpr int kPointedStencilCells = 1000;
 struct C0PointedAperture {
     std::vector<char> cells;
     std::uint64_t literal = 0;
@@ -18,10 +27,10 @@ struct C0PointedAperture {
 };
 
 constexpr auto cut_stencil() {
-    std::array<std::uint8_t, 1000> table{};
-    for (int left = 0; left < 10; ++left) {
-        for (int center = 0; center < 10; ++center) {
-            for (int right = 0; right < 10; ++right) {
+    std::array<std::uint8_t, kPointedStencilCells> table{};
+    for (int left = 0; left < kPointedDecimalBase; ++left) {
+        for (int center = 0; center < kPointedDecimalBase; ++center) {
+            for (int right = 0; right < kPointedDecimalBase; ++right) {
                 const auto index = (100 * static_cast<std::size_t>(left)) +
                                    (10 * static_cast<std::size_t>(center)) +
                                    static_cast<std::size_t>(right);
@@ -29,7 +38,8 @@ constexpr auto cut_stencil() {
                 const int physical_left = right;
                 const int physical_right = left;
                 table[index] = static_cast<std::uint8_t>(
-                    relative_cell(2, 5, physical_left, center, physical_right));
+                    relative_cell(2, kPointedHalfRadix, physical_left, center,
+                                  physical_right));
             }
         }
     }
@@ -38,17 +48,33 @@ constexpr auto cut_stencil() {
 
 // Exact literal prefix followed by LSD-first collared pairs. The two buffer
 // lengths, literal cells and clipped pair cells are independently bounded.
+struct PointedCarryInput {
+    std::vector<std::uint8_t> &next;
+    std::size_t width;
+    int carry;
+};
+inline void c0_pointed_carry(PointedCarryInput input) {
+    const auto &[next, width, carry] = input;
+    if (carry != 0) {
+
+        if (next.size() == width) {
+            throw std::invalid_argument("C0 literal aperture width exceeded");
+        }
+        next.push_back(static_cast<std::uint8_t>(carry));
+    }
+}
 inline C0PointedAperture
 c0_pointed_aperture(std::string_view source, std::size_t offset,
                     std::size_t width, bool birth, std::size_t halo,
                     std::size_t pairs, std::size_t stop, std::uint64_t cap,
                     bool retain_source = false) {
-    if (source.size() < 5 || source.size() > width || offset > 4096 ||
-        width > 4096 || stop < 4 || stop > halo || halo > width ||
-        pairs > 16384 || cap > (std::uint64_t{8} * 1024U * 1024U) ||
+    if (source.size() < kPointedMinimumSource || source.size() > width ||
+        offset > kPointedWidthLimit || width > kPointedWidthLimit || stop < 4 ||
+        stop > halo || halo > width || pairs > kPointedPairLimit ||
+        cap > (std::uint64_t{kPointedMiBCount} * kPointedKiB * kPointedKiB) ||
         source.front() == 0 || source.back() == 0 ||
         std::any_of(source.begin(), source.end(), [](char digit) {
-            return static_cast<unsigned char>(digit) > 9U;
+            return static_cast<unsigned char>(digit) > kPointedMaxDigit;
         })) {
         throw std::invalid_argument("invalid C0 aperture extent");
     }
@@ -69,19 +95,14 @@ c0_pointed_aperture(std::string_view source, std::size_t offset,
         int carry = 0;
         for (std::size_t index = 0; index < row.size(); ++index) {
             const int merged = (2 * row[row.size() - 1 - index]) + carry;
-            next[index] = static_cast<std::uint8_t>(merged % 10);
-            carry = merged / 10;
+            next[index] =
+                static_cast<std::uint8_t>(merged % kPointedDecimalBase);
+            carry = merged / kPointedDecimalBase;
         }
-        if (carry != 0) {
-            if (next.size() == width) {
-                throw std::invalid_argument(
-                    "C0 literal aperture width exceeded");
-            }
-            next.push_back(static_cast<std::uint8_t>(carry));
-        }
+        c0_pointed_carry({next, width, carry});
         row.swap(next);
     }
-    if (row.size() != width || (row.front() >= 5) != birth) {
+    if (row.size() != width || (row.front() >= kPointedHalfRadix) != birth) {
         throw std::invalid_argument("C0 aperture anchor mismatch");
     }
     row.resize(halo);

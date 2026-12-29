@@ -35,6 +35,15 @@ def _int(value: int, result: str = _U) -> object:
     )
 
 
+def _constant(name: str) -> object:
+    return _pattern(
+        "ImplicitCastExpr",
+        _U,
+        "IntegralCast",
+        _pattern("ImplicitCastExpr", "int", "LValueToRValue", _ref(name, "const int")),
+    )
+
+
 def _binary(op: str, typ: str, left: object, right: object) -> object:
     return _pattern("BinaryOperator", typ, op, left, right)
 
@@ -133,6 +142,15 @@ def _compare(
                 actual_tag
             ) != ref_fields.get("id"):
                 raise ValueError("XOR caller declaration target changed")
+        if node.get("kind") == "MemberExpr":
+            member = node.get("name")
+            if (
+                not isinstance(member, str)
+                or node.get("isArrow") is not False
+                or declarations.get("field:" + member)
+                != node.get("referencedMemberDecl")
+            ):
+                raise ValueError("XOR geometry field target changed")
         children = ast_children(node)
         if (node.get("kind"), actual_type, actual_tag) != (kind, typ, tag) or len(
             children
@@ -180,6 +198,38 @@ def verify_xor_caller_ast(namespace: dict[str, Any], row: dict[str, Any]) -> Non
         for node in ast_children(geometry)
     ):
         raise ValueError("unexpected XOR geometry member")
+    requests = [
+        node
+        for node in ast_children(namespace)
+        if node.get("kind") == "CXXRecordDecl"
+        and node.get("name") == "GeometryRequest"
+        and node.get("completeDefinition") is True
+    ]
+    if len(requests) != 1:
+        raise ValueError("missing XOR geometry request record")
+    request = requests[0]
+    request_data: object = request.get("definitionData")
+    if not isinstance(request_data, dict) or not all(
+        cast(dict[str, Any], request_data).get(key) is True
+        for key in ("isAggregate", "isTrivial", "isStandardLayout")
+    ):
+        raise ValueError("nontrivial XOR geometry request")
+    request_fields = [
+        node for node in ast_children(request) if node.get("kind") == "FieldDecl"
+    ]
+    if [
+        (field.get("name"), field.get("type", {}).get("qualType"))
+        for field in request_fields
+    ] != [("occupied", _W), ("width", _U), ("mode", _U)] or any(
+        not isinstance(field.get("id"), str) for field in request_fields
+    ):
+        raise ValueError("unexpected XOR geometry request fields")
+    if any(
+        node.get("kind") not in ("FieldDecl", "CXXRecordDecl")
+        and node.get("isImplicit") is not True
+        for node in ast_children(request)
+    ):
+        raise ValueError("unexpected XOR geometry request member")
     functions = [
         node for node in ast_children(namespace) if node.get("kind") == "FunctionDecl"
     ]
@@ -195,6 +245,34 @@ def verify_xor_caller_ast(namespace: dict[str, Any], row: dict[str, Any]) -> Non
     if elaborate_octal_one_row(by_name["one_row"]) != elaborate_octal_one_row(row):
         raise ValueError("XOR caller row differs from imported row")
     declarations = {name: node["id"] for name, node in by_name.items()}
+    declarations.update(
+        {"field:" + field["name"]: field["id"] for field in request_fields}
+    )
+    for name, value in (("max_word_digits", "20"), ("paired_mode", "93")):
+        constants = [
+            node
+            for node in ast_children(namespace)
+            if node.get("kind") == "VarDecl" and node.get("name") == name
+        ]
+        if len(constants) != 1:
+            raise ValueError("missing XOR geometry constant")
+        constant = constants[0]
+        check_no_macro(constant)
+        children = ast_children(constant)
+        constant_type: object = constant.get("type")
+        if (
+            constant.get("constexpr") is not True
+            or not isinstance(constant_type, dict)
+            or cast(dict[str, object], constant_type).get("qualType") != "const int"
+            or len(children) != 1
+            or children[0].get("kind") != "IntegerLiteral"
+            or children[0].get("value") != value
+            or children[0].get("type", {}).get("qualType") != "int"
+            or ast_children(children[0])
+            or not isinstance(constant.get("id"), str)
+        ):
+            raise ValueError("invalid XOR geometry constant")
+        declarations[name] = constant["id"]
     for name in ("geometry", "selected"):
         fn = by_name[name]
         check_no_macro(fn)
@@ -217,12 +295,9 @@ def verify_xor_caller_ast(namespace: dict[str, Any], row: dict[str, Any]) -> Non
 
 
 def _geometry() -> object:
-    src, ref, width, mode = (
-        _load("source", _W),
-        _load("reflected", _W),
-        _load("width", _U),
-        _load("mode", _U),
-    )
+    width = _load("width", "const unsigned int", _U)
+    mode = _load("mode", "const unsigned int", _U)
+    occupied = _load("occupied", "const std::uint64_t", _W)
     rejected_mode = _pattern(
         "ParenExpr",
         "bool",
@@ -236,7 +311,7 @@ def _geometry() -> object:
                 _binary("!=", "bool", mode, _int(2)),
                 _binary("!=", "bool", mode, _int(3)),
             ),
-            _binary("!=", "bool", mode, _int(93)),
+            _binary("!=", "bool", mode, _constant("paired_mode")),
         ),
     )
     bad_geometry = _binary(
@@ -246,7 +321,7 @@ def _geometry() -> object:
             "||",
             "bool",
             _binary("<", "bool", width, _int(1)),
-            _binary(">", "bool", width, _int(20)),
+            _binary(">", "bool", width, _constant("max_word_digits")),
         ),
         rejected_mode,
     )
@@ -285,7 +360,7 @@ def _geometry() -> object:
             _binary(
                 "&",
                 _W,
-                _pattern("ParenExpr", _W, "", _binary("|", _W, src, ref)),
+                occupied,
                 _pattern(
                     "UnaryOperator", _W, "~", _load("mask", "const std::uint64_t", _W)
                 ),
@@ -293,24 +368,38 @@ def _geometry() -> object:
         ),
         _int(0, _W),
     )
-    params = tuple(
-        _pattern("ParmVarDecl", typ, name)
-        for name, typ in (
-            ("source", _W),
-            ("reflected", _W),
-            ("width", _U),
-            ("mode", _U),
+    request = _pattern("ParmVarDecl", "GeometryRequest", "request")
+    request_values = tuple(
+        _pattern(
+            "DeclStmt",
+            "",
+            "",
+            _pattern(
+                "VarDecl",
+                "const " + typ,
+                name,
+                _pattern(
+                    "ImplicitCastExpr",
+                    typ,
+                    "LValueToRValue",
+                    _pattern(
+                        "MemberExpr", typ, name, _ref("request", "GeometryRequest")
+                    ),
+                ),
+            ),
         )
+        for name, typ in (("occupied", _W), ("width", _U), ("mode", _U))
     )
     return _pattern(
         "FunctionDecl",
-        "Geometry (std::uint64_t, std::uint64_t, unsigned int, unsigned int)",
+        "Geometry (GeometryRequest)",
         "geometry",
-        *params,
+        request,
         _pattern(
             "CompoundStmt",
             "",
             "",
+            *request_values,
             _pattern(
                 "IfStmt",
                 "",
@@ -347,8 +436,8 @@ def _selected() -> object:
         _load("mode", _U),
         _load("inlet", _U),
     )
-    geom = "Geometry (std::uint64_t, std::uint64_t, unsigned int, unsigned int)"
-    row = "Row (std::uint64_t, std::uint64_t, unsigned int, unsigned int, Geometry)"
+    geom = "Geometry (GeometryRequest)"
+    row = "Row (std::uint64_t, Geometry, std::uint64_t, unsigned int, unsigned int)"
     params = tuple(
         _pattern("ParmVarDecl", typ, name)
         for name, typ in (
@@ -367,13 +456,25 @@ def _selected() -> object:
             "ImplicitCastExpr",
             "const Geometry",
             "NoOp",
-            _call("geometry", geom, _G, src, ref, width, mode),
+            _call(
+                "geometry",
+                geom,
+                _G,
+                _pattern(
+                    "InitListExpr",
+                    "GeometryRequest",
+                    "",
+                    _binary("|", _W, src, ref),
+                    width,
+                    mode,
+                ),
+            ),
         ),
     )
     reject = _binary(
         "||",
         "bool",
-        _binary("==", "bool", mode, _int(93)),
+        _binary("==", "bool", mode, _constant("paired_mode")),
         _binary(">=", "bool", inlet, mode),
     )
     call = _call(
@@ -381,10 +482,10 @@ def _selected() -> object:
         row,
         "Row",
         src,
+        _pattern("CXXConstructExpr", _G, "", _ref("bounds", "const Geometry")),
         ref,
         mode,
         inlet,
-        _pattern("CXXConstructExpr", _G, "", _ref("bounds", "const Geometry")),
     )
     return _pattern(
         "FunctionDecl",
@@ -467,11 +568,28 @@ def _guard_expression(root: dict[str, Any]) -> str:
             if (
                 not isinstance(name, str)
                 or name
-                not in ("source", "reflected", "width", "mode", "inlet", "bits", "mask")
+                not in (
+                    "source",
+                    "reflected",
+                    "occupied",
+                    "width",
+                    "mode",
+                    "inlet",
+                    "bits",
+                    "mask",
+                    "max_word_digits",
+                    "paired_mode",
+                )
                 or children
             ):
                 raise ValueError("unknown XOR caller variable")
-            values.append(name)
+            values.append(
+                {
+                    "occupied": "(source OR reflected)",
+                    "max_word_digits": "20",
+                    "paired_mode": "93",
+                }.get(name, name)
+            )
         elif kind in ("BinaryOperator", "UnaryOperator"):
             if len(children) != (2 if kind == "BinaryOperator" else 1):
                 raise ValueError("invalid XOR caller operator arity")
@@ -499,13 +617,13 @@ def elaborate_xor_caller_guards(
     }
     geometry = ast_children(ast_children(functions["geometry"])[-1])
     selected = ast_children(ast_children(functions["selected"])[-1])
-    bits = ast_children(ast_children(geometry[1])[0])[0]
-    mask = ast_children(ast_children(geometry[2])[0])[0]
+    bits = ast_children(ast_children(geometry[4])[0])[0]
+    mask = ast_children(ast_children(geometry[5])[0])[0]
     expressions = (
         bits,
         mask,
-        ast_children(geometry[0])[0],
         ast_children(geometry[3])[0],
+        ast_children(geometry[6])[0],
         ast_children(selected[1])[0],
     )
     return cast(

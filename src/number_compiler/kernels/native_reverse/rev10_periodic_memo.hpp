@@ -10,10 +10,17 @@
 namespace reflected_multiply::dense::macro_detail {
 struct Refused : std::exception {};
 using Id = std::uint32_t;
-inline std::size_t mix(std::size_t hash, std::uint64_t value) {
+struct MixInput {
+    std::size_t hash;
+    std::uint64_t value;
+};
+inline std::size_t mix(MixInput input) {
+    const auto [hash, value] = input;
+    constexpr unsigned golden_ratio = 0x9e3779b9U;
+    constexpr unsigned hash_shift = 6U;
     const auto mixed = number_compiler::native::mix64(value);
-    return hash ^ (static_cast<std::size_t>(mixed) + 0x9e3779b9U +
-                   (hash << 6U) + (hash >> 2U));
+    return hash ^ (static_cast<std::size_t>(mixed) + golden_ratio +
+                   (hash << hash_shift) + (hash >> 2U));
 }
 
 // Exact width and normalized phase select one periodic source word. The
@@ -31,7 +38,7 @@ class RegionWordMemo {
     std::size_t size_ = 0;
 
     std::size_t index(std::size_t width, std::size_t phase) const {
-        auto slot = mix(mix(0, width), phase) % capacity;
+        auto slot = mix({mix({0, width}), phase}) % capacity;
         std::size_t deleted = capacity;
         for (std::size_t count = 0; count < capacity; ++count) {
             const auto &candidate = slots_[slot];

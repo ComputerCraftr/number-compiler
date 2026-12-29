@@ -23,8 +23,8 @@ template <int M> void check_action() {
     std::string expected = source;
     for (char &digit : expected) {
         digit =
-            static_cast<char>('0' + digitplanes<M>(expected_state, digit - '0',
-                                                   lanes, true, false));
+            static_cast<char>('0' + digitplanes<M>({expected_state, digit - '0',
+                                                    lanes, true, false}));
     }
     RawDigits result;
     bank.append_numeric(first.output, result);
@@ -48,9 +48,9 @@ template <int M> void check_action() {
     auto alternate_state = decode<M>(changed);
     expected = source;
     for (char &digit : expected) {
-        digit =
-            static_cast<char>('0' + digitplanes<M>(alternate_state, digit - '0',
-                                                   lanes, true, false));
+        digit = static_cast<char>(
+            '0' +
+            digitplanes<M>({alternate_state, digit - '0', lanes, true, false}));
     }
     result.clear();
     bank.append_numeric(alternate.output, result);

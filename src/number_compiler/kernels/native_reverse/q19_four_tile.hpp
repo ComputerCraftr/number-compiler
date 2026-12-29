@@ -14,9 +14,23 @@
 #include <vector>
 
 namespace causal_add::q19_tile {
+constexpr unsigned kFourWordBitsU = 64U;
+constexpr int kFourPlaneCount = 5;
+constexpr unsigned kFourHalfWordBits = 32U;
+constexpr unsigned kFourDecimalBaseU = 10U;
+constexpr unsigned kFourClockShift = 36U;
+constexpr unsigned kFourPropagateU = 9U;
+constexpr unsigned kFourMaxSumU = 19U;
+constexpr int kFourDecimalBase = 10;
+constexpr unsigned kFourByteMask = 255U;
+constexpr int kFourWordBits = 64;
+constexpr unsigned kFourLaneShift17 = 17U;
+constexpr unsigned kFourLaneShift14 = 14U;
+constexpr int kFourBitSlice = 8;
+constexpr unsigned kFourWordLastBitU = 63U;
 
 using Word = std::uint64_t;
-using Planes = std::array<Word, 5>;
+using Planes = std::array<Word, kFourPlaneCount>;
 
 using bitplane_word::ones;
 using bitplane_word::reverse_bits;
@@ -27,12 +41,13 @@ struct Field {
 
     explicit Field(std::size_t physical_width)
         : width(physical_width),
-          words(((((physical_width + 1U) / 2U) + 63U) / 64U)) {}
+          words(((((physical_width + 1U) / 2U) + kFourWordLastBitU) /
+                 kFourWordBitsU)) {}
 
     void put(std::size_t index, unsigned value) {
-        for (unsigned bit = 0; bit < 5; ++bit) {
-            words[index / 64U][bit] |= Word((value >> bit) & 1U)
-                                       << (index % 64U);
+        for (unsigned bit = 0; bit < kFourPlaneCount; ++bit) {
+            words[index / kFourWordBitsU][bit] |= Word((value >> bit) & 1U)
+                                                  << (index % kFourWordBitsU);
         }
     }
 
@@ -40,17 +55,17 @@ struct Field {
     // join already emitted neighbouring cores without decoding any digits.
     void fill_uniform(std::size_t first, std::size_t last, unsigned value) {
         Planes full{};
-        for (unsigned bit = 0; bit < 5; ++bit) {
+        for (unsigned bit = 0; bit < kFourPlaneCount; ++bit) {
             full[bit] = Word(0) - Word((value >> bit) & 1U);
         }
         auto edge = [&](std::size_t lo, std::size_t hi) {
             const Word mask = ones(unsigned(hi - ((lo / 64U) * 64U))) &
                               ~ones(unsigned(lo % 64U));
-            for (unsigned bit = 0; bit < 5; ++bit) {
-                words[lo / 64U][bit] |= full[bit] & mask;
+            for (unsigned bit = 0; bit < kFourPlaneCount; ++bit) {
+                words[lo / kFourWordBitsU][bit] |= full[bit] & mask;
             }
         };
-        if (first % 64U != 0U) {
+        if (first % kFourWordBitsU != 0U) {
             const auto end = std::min(last, ((first / 64U) + 1) * 64U);
             edge(first, end);
             first = end;
@@ -60,27 +75,35 @@ struct Field {
         }
         const auto end = last / 64U * 64U;
         using Offset = std::vector<Planes>::difference_type;
-        std::fill(words.begin() + static_cast<Offset>(first / 64U),
-                  words.begin() + static_cast<Offset>(end / 64U), full);
+        std::fill(words.begin() + static_cast<Offset>(first / kFourWordBitsU),
+                  words.begin() + static_cast<Offset>(end / kFourWordBitsU),
+                  full);
         if (end < last) {
             edge(end, last);
         }
     }
     unsigned get(std::size_t index) const {
         unsigned result = 0;
-        for (unsigned bit = 0; bit < 5; ++bit) {
-            result |= unsigned((words[index / 64U][bit] >> (index % 64U)) & 1U)
+        for (unsigned bit = 0; bit < kFourPlaneCount; ++bit) {
+            result |= unsigned((words[index / kFourWordBitsU][bit] >>
+                                (index % kFourWordBitsU)) &
+                               1U)
                       << bit;
         }
         return result;
     }
 
-    Word window(std::size_t start, unsigned bit) const {
+    struct WindowInput {
+        std::size_t start;
+        unsigned bit;
+    };
+    Word window(WindowInput input) const {
+        const auto &[start, bit] = input;
         const auto block = start / 64U;
         const auto shift = unsigned(start % 64U);
         Word result = words[block][bit] >> shift;
         if (shift != 0U && block + 1U < words.size()) {
-            result |= words[block + 1U][bit] << (64U - shift);
+            result |= words[block + 1U][bit] << (kFourWordBitsU - shift);
         }
         return result;
     }
@@ -93,14 +116,15 @@ struct Field {
         const auto left = unsigned(std::min<std::size_t>(64U, half - start));
         const auto right =
             unsigned(std::min<std::size_t>(64U - left, width - start - left));
-        for (unsigned bit = 0; bit < 5; ++bit) {
+        for (unsigned bit = 0; bit < kFourPlaneCount; ++bit) {
             if (left != 0U) {
-                result[bit] = window(start, bit) & ones(left);
+                result[bit] = window({start, bit}) & ones(left);
             }
             if (right != 0U) {
                 const auto mirrored = width - start - left - right;
-                const Word back = window(mirrored, bit) & ones(right);
-                result[bit] |= (reverse_bits(back) >> (64U - right)) << left;
+                const Word back = window({mirrored, bit}) & ones(right);
+                result[bit] |= (reverse_bits(back) >> (kFourWordBitsU - right))
+                               << left;
             }
         }
         return result;
@@ -129,13 +153,13 @@ inline Field pack(std::size_t width, std::span<const std::uint32_t> half,
 
 // The caller supplies an authenticated folded field at physical width >= 64.
 template <typename Read> inline int issue_clock(Read read, Work &work) {
-    std::array<std::uint32_t, 8> prefix{};
+    std::array<std::uint32_t, kFourBitSlice> prefix{};
     prefix[0] = read(0U);
-    if (prefix[0] >= 14U && prefix[0] <= 17U) {
+    if (prefix[0] >= kFourLaneShift14 && prefix[0] <= kFourLaneShift17) {
         // The first birth gives outer 5..8; the quiet step gives 10..17.
         // Its birth leaves outer 1..8. Tick zero is the low bit.
         ++work.edge_clocks;
-        return 5;
+        return kFourPlaneCount;
     }
     for (std::size_t index = 1; index < prefix.size(); ++index) {
         prefix[index] = read(index);
@@ -160,7 +184,8 @@ inline Planes advance(Planes source, bool birth, bool outer, int &lo, int &hi) {
     // Same marked Boolean carry kernel as the recursive border owner.
     // Inlets outside this protected interval may be arbitrary: the two
     // reset witnesses above make the retained interior independent of them.
-    return border::leaf<false>(source, 64, 0, 0, birth, unsigned(outer));
+    return border::leaf<false>(source, kFourWordBits, 0, 0, birth,
+                               unsigned(outer));
 }
 
 // Exact action admission on a packed source cone. The first four columns
@@ -168,12 +193,12 @@ inline Planes advance(Planes source, bool birth, bool outer, int &lo, int &hi) {
 // four ticks every selected interior column has the same guarded response.
 inline unsigned uniform_value(const Planes &source, Word required) {
     unsigned coefficient = 0;
-    for (unsigned bit = 0; bit < 5; ++bit) {
+    for (unsigned bit = 0; bit < kFourPlaneCount; ++bit) {
         const Word active = source[bit] & required;
         if (active == required) {
             coefficient |= 1U << bit;
         } else if (active != 0U) {
-            return 255U;
+            return kFourByteMask;
         }
     }
     return coefficient;
@@ -185,24 +210,25 @@ inline unsigned uniform_birth_marker(const Planes &source, Word required) {
     // The two reset representatives differ by nine, hence have opposite
     // parity. Every other bitplane must be constant, parity, or its inverse.
     // Reject ordinary dense fields before decoding a candidate coefficient.
-    const Word parity = source[0] & required, second = source[1] & required;
+    const Word parity = source[0] & required;
+    const Word second = source[1] & required;
     if (parity == 0U || parity == required ||
         (second != 0U && second != required && second != parity &&
          second != (required ^ parity))) {
-        return 255U;
+        return kFourByteMask;
     }
     const unsigned first = border::digit(
         source, static_cast<unsigned>(std::countr_zero(required)));
     const int marker = border::reset_marker(first);
     if (marker < 0 || (border::reset_marker_matches(source, unsigned(marker)) &
                        required) != required) {
-        return 255U;
+        return kFourByteMask;
     }
     return unsigned(marker);
 }
 constexpr auto marker_four = [] {
     std::array<unsigned, 10> out{};
-    for (unsigned marker = 0; marker < 10; ++marker) {
+    for (unsigned marker = 0; marker < kFourDecimalBase; ++marker) {
         auto coefficient = 2U * marker;
         for (unsigned tick = 0; tick < 3; ++tick) {
             coefficient = border::uniform_mark(coefficient).successor;
@@ -213,11 +239,89 @@ constexpr auto marker_four = [] {
 }();
 
 // The receiving source remains untouched until every tile has valid halos.
+struct MacroInput {
+    const Field &input;
+    Field &output;
+    Work &work;
+    Planes &value;
+    std::size_t &offset;
+    unsigned count;
+    int local;
+    int clock;
+    bool macro_enabled;
+    bool marker_enabled;
+    std::size_t half;
+};
+inline bool try_macro(MacroInput args) {
+    const auto &[input, output, work, value, offset, count, local, clock,
+                 macro_enabled, marker_enabled, half] = args;
+    const auto input_half = (input.width + 1U) / 2U;
+    if (!macro_enabled || offset < 4U || count != kFourHalfWordBits ||
+        offset + kFourClockShift > input_half) {
+        return false;
+    }
+
+    // The already loaded tile verifies a forty-column cone before
+    // any four-stage execution. The current source value, not a
+    // raw tile key, selects the uniform marked action.
+    const Word required =
+        ones(unsigned(local + 36)) & ~ones(unsigned(local - 4));
+    const unsigned coefficient = uniform_value(value, required);
+    // A raw uniform action wins first. For a mixed field only try
+    // the normalized marker if the source clock authenticates birth.
+    const unsigned marker =
+        marker_enabled && (unsigned(clock) & 1U) != 0U && coefficient >= 19U
+            ? uniform_birth_marker(value, required)
+            : 255U;
+    if ((coefficient < kFourMaxSumU && coefficient != kFourPropagateU) ||
+        marker < kFourDecimalBaseU) {
+        // Grow the admitted range using packed reset masks, not
+        // individual 32-column tile dispatches. Only on this
+        // successful guard do we inspect subsequent word blocks.
+        auto end = offset + kFourClockShift;
+        while (end < input_half) {
+            const auto block = end / 64U;
+            const auto origin = block * 64U;
+            const auto stop = std::min(input_half, origin + 64U);
+            const Word active =
+                ones(unsigned(stop - origin)) & ~ones(unsigned(end - origin));
+            const Word match =
+                marker < 10U
+                    ? border::reset_marker_matches(input.words[block], marker)
+                    : border::coefficient_matches(input.words[block],
+                                                  coefficient);
+            const Word different = active & ~match;
+            ++work.macro_source_words;
+            if (different != 0U) {
+                end = origin +
+                      static_cast<std::size_t>(std::countr_zero(different));
+                break;
+            }
+            end = stop;
+        }
+        const auto stop = std::min(half, end - 4U) / 32U * 32U;
+        output.fill_uniform(offset, stop,
+                            marker < kFourDecimalBaseU
+                                ? marker_four[marker]
+                                : border::uniform_four[coefficient]);
+        ++work.macro_spans;
+        const auto cores = (stop - offset) / 32U;
+        work.macro_cores += cores;
+        if (marker < kFourDecimalBaseU) {
+            ++work.marker_spans;
+            work.marker_cores += cores;
+        }
+        offset = stop - kFourHalfWordBits;
+        return true;
+    }
+
+    return false;
+}
 inline bool four(const Field &input, Field &output, Work &work,
                  int issued_clock = -1, bool macro_enabled = true,
                  bool marker_enabled = true, int *completed_clock = nullptr) {
     ++work.attempts;
-    if (input.width < 64U) {
+    if (input.width < kFourWordBitsU) {
         ++work.refused;
         return false;
     }
@@ -234,70 +338,30 @@ inline bool four(const Field &input, Field &output, Work &work,
         input.width + std::size_t(std::popcount(unsigned(clock)));
     const auto half = (width + 1U) / 2U;
     output = Field(width);
-    for (std::size_t offset = 0; offset < half; offset += 32U) {
+    for (std::size_t offset = 0; offset < half; offset += kFourHalfWordBits) {
         const auto start = offset >= 16U ? offset - 16U : 0U;
         const int local = int(offset - start);
         const auto count = unsigned(std::min<std::size_t>(32U, half - offset));
         Planes value = input.source(start);
-        const auto input_half = (input.width + 1U) / 2U;
-        if (macro_enabled && offset >= 4U && count == 32U &&
-            offset + 36U <= input_half) {
-            // The already loaded tile verifies a forty-column cone before
-            // any four-stage execution. The current source value, not a
-            // raw tile key, selects the uniform marked action.
-            const Word required =
-                ones(unsigned(local + 36)) & ~ones(unsigned(local - 4));
-            const unsigned coefficient = uniform_value(value, required);
-            // A raw uniform action wins first. For a mixed field only try
-            // the normalized marker if the source clock authenticates birth.
-            const unsigned marker = marker_enabled &&
-                                            (unsigned(clock) & 1U) != 0U &&
-                                            coefficient >= 19U
-                                        ? uniform_birth_marker(value, required)
-                                        : 255U;
-            if ((coefficient < 19U && coefficient != 9U) || marker < 10U) {
-                // Grow the admitted range using packed reset masks, not
-                // individual 32-column tile dispatches. Only on this
-                // successful guard do we inspect subsequent word blocks.
-                auto end = offset + 36U;
-                while (end < input_half) {
-                    const auto block = end / 64U, origin = block * 64U;
-                    const auto stop = std::min(input_half, origin + 64U);
-                    const Word active = ones(unsigned(stop - origin)) &
-                                        ~ones(unsigned(end - origin));
-                    const Word match =
-                        marker < 10U
-                            ? border::reset_marker_matches(input.words[block],
-                                                           marker)
-                            : border::coefficient_matches(input.words[block],
-                                                          coefficient);
-                    const Word different = active & ~match;
-                    ++work.macro_source_words;
-                    if (different != 0U) {
-                        end = origin + static_cast<std::size_t>(
-                                           std::countr_zero(different));
-                        break;
-                    }
-                    end = stop;
-                }
-                const auto stop = std::min(half, end - 4U) / 32U * 32U;
-                output.fill_uniform(offset, stop,
-                                    marker < 10U
-                                        ? marker_four[marker]
-                                        : border::uniform_four[coefficient]);
-                ++work.macro_spans;
-                const auto cores = (stop - offset) / 32U;
-                work.macro_cores += cores;
-                if (marker < 10U) {
-                    ++work.marker_spans;
-                    work.marker_cores += cores;
-                }
-                offset = stop - 32U;
-                continue;
-            }
+        if (try_macro({
+                input,
+                output,
+                work,
+                value,
+                offset,
+                count,
+                local,
+                clock,
+                macro_enabled,
+                marker_enabled,
+                half,
+            })) {
+            continue;
         }
+
         int lo = 0;
-        int hi = int(std::min<std::size_t>(64U, input.width - start));
+        int hi =
+            int(std::min<std::size_t>(kFourWordBitsU, input.width - start));
         for (unsigned tick = 0; tick < 4; ++tick) {
             value = advance(value, ((unsigned(clock) >> tick) & 1U) != 0U,
                             start == 0U, lo, hi);
@@ -310,10 +374,10 @@ inline bool four(const Field &input, Field &output, Work &work,
             ++work.refused;
             return false;
         }
-        for (unsigned bit = 0; bit < 5; ++bit) {
-            output.words[offset / 64U][bit] |=
+        for (unsigned bit = 0; bit < kFourPlaneCount; ++bit) {
+            output.words[offset / kFourWordBitsU][bit] |=
                 ((value[bit] >> unsigned(local)) & ones(count))
-                << (offset % 64U);
+                << (offset % kFourWordBitsU);
         }
     }
     ++work.actions;

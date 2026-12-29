@@ -11,8 +11,13 @@
 
 namespace {
 using U = unsigned long long;
-static_assert(sizeof(U) == 8);
+constexpr std::size_t unsigned_word_bytes = 8;
+static_assert(sizeof(U) == unsigned_word_bytes);
 constexpr int coefficient_slots = 16;
+constexpr int wheel_modulus = 210;
+constexpr int wheel_unit_count = 48;
+constexpr int wheel_prime_five = 5;
+constexpr int wheel_prime_seven = 7;
 constexpr U LIMIT = 1000000000000ULL;
 using V = std::array<U, coefficient_slots>;
 constexpr const char *CAPSULE = "number_compiler.prime.balanced.v1";
@@ -32,15 +37,20 @@ struct Stats {
       cache_replacements = 0, shared_pair_probes = 0, residual_probes = 0,
       partial_hits = 0, cache_discards = 0;
 };
+struct BudgetLimits {
+    U work;
+    U states;
+    U stages;
+};
 struct Budget {
     U work_limit, state_limit, stage_limit, live;
     Stats s;
     void *optional_owner = nullptr;
     void (*reclaim)(void *, Budget &) = nullptr;
     bool cache_blocked = false;
-    Budget(U work_cap, U state_cap, U stage_cap, U held)
-        : work_limit(work_cap), state_limit(state_cap), stage_limit(stage_cap),
-          live(held) {
+    Budget(BudgetLimits limits, U held)
+        : work_limit(limits.work), state_limit(limits.states),
+          stage_limit(limits.stages), live(held) {
         s.peak = held;
     }
     void tick(U amount = 1) {
@@ -72,15 +82,19 @@ U root2(U value) {
     }
     return candidate;
 }
-bool power_le(U base, int exponent, U limit) {
+struct PowerBound {
+    int exponent;
+    U limit;
+};
+bool power_le(U base, PowerBound bound) {
     U product = 1;
-    for (int index = 0; index < exponent; ++index) {
-        if ((base != 0U) && product > limit / base) {
+    for (int index = 0; index < bound.exponent; ++index) {
+        if ((base != 0U) && product > bound.limit / base) {
             return false;
         }
         product *= base;
     }
-    return product <= limit;
+    return product <= bound.limit;
 }
 U root(U value, int exponent) {
     if (exponent == 1 || value <= 1) {
@@ -89,10 +103,11 @@ U root(U value, int exponent) {
     if (exponent == 2) {
         return root2(value);
     }
-    U lo = 1, hi = root2(value) + 1;
+    U lo = 1;
+    U hi = root2(value) + 1;
     while (lo + 1 < hi) {
         U middle = (lo + hi) / 2;
-        if (power_le(middle, exponent, value)) {
+        if (power_le(middle, {exponent, value})) {
             lo = middle;
         } else {
             hi = middle;
@@ -101,13 +116,13 @@ U root(U value, int exponent) {
     return lo;
 }
 struct Wheel {
-    std::array<U, 210> pref{}, back{};
-    std::array<U, 48> units{};
+    std::array<U, wheel_modulus> pref{}, back{};
+    std::array<U, wheel_unit_count> units{};
     constexpr Wheel() noexcept {
         U count = 0;
         int last = -1;
-        for (int residue = 0; residue < 210; ++residue) {
-            if (std::gcd(residue, 210) == 1) {
+        for (int residue = 0; residue < wheel_modulus; ++residue) {
+            if (std::gcd(residue, wheel_modulus) == 1) {
                 units[count++] = static_cast<U>(residue);
                 last = residue;
             }
@@ -116,12 +131,16 @@ struct Wheel {
                 static_cast<U>(residue - last);
         }
     }
-    U rank(U value) const { return ((value / 210) * 48) + pref[value % 210]; }
+    U rank(U value) const {
+        return ((value / wheel_modulus) * wheel_unit_count) +
+               pref[value % wheel_modulus];
+    }
     U unit(U index) const {
-        return (((index - 1) / 48) * 210) + units[(index - 1) % 48];
+        return (((index - 1) / wheel_unit_count) * wheel_modulus) +
+               units[(index - 1) % wheel_unit_count];
     }
     U canon(U value) const {
-        U distance = back[value % 210];
+        U distance = back[value % wheel_modulus];
         return value < distance ? 0 : value - distance;
     }
     U base(U value) const {
@@ -130,7 +149,8 @@ struct Wheel {
     }
     static U fixed(U value) {
         return static_cast<U>(value >= 2) + static_cast<U>(value >= 3) +
-               static_cast<U>(value >= 5) + static_cast<U>(value >= 7);
+               static_cast<U>(value >= wheel_prime_five) +
+               static_cast<U>(value >= wheel_prime_seven);
     }
 };
 constexpr Wheel wheel;

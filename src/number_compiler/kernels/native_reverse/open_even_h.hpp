@@ -38,17 +38,23 @@ inline Response apply(std::string_view data, int radix, int multiplier,
     };
     std::size_t index = 0;
     for (; index + 3U < data.size(); index += 2U) {
-        const auto pair = reflected_multiply::packed_even_h::pair(
+        const auto pair = reflected_multiply::packed_even_h::pair({
             digit(index) + (radix * digit(index + 1U)),
-            digit(index + 2U) + (radix * digit(index + 3U)), radix, multiplier);
+            digit(index + 2U) + (radix * digit(index + 3U)),
+            radix,
+            multiplier,
+        });
         ++response.pairs;
         emit(pair, false);
         emit(pair, true);
     }
     if (index + 2U < data.size()) {
-        const auto pair = reflected_multiply::packed_even_h::pair(
-            digit(index) + (radix * digit(index + 1U)), digit(index + 2U),
-            radix, multiplier);
+        const auto pair = reflected_multiply::packed_even_h::pair({
+            digit(index) + (radix * digit(index + 1U)),
+            digit(index + 2U),
+            radix,
+            multiplier,
+        });
         ++response.pairs;
         emit(pair, false);
     }

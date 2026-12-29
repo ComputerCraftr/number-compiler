@@ -20,6 +20,25 @@
 #include <vector>
 
 namespace reflected_multiply::dense {
+constexpr int kWordMemoLimit = 256;
+constexpr int kBytesPerWidth = 8;
+constexpr int kBankScratchOverhead = 16384;
+constexpr int kActionBytes = 512;
+constexpr int kNodeBytes = 128;
+constexpr int kActionBase = 32;
+constexpr int kActionWidthDivisor = 8;
+#ifdef NUMBER_COMPILER_TEST_ACTION_CAP
+constexpr int kActionLimit = 128;
+#else
+constexpr int kActionLimit = 8192;
+#endif
+constexpr int kNodeBase = 64;
+constexpr int kBankNodeLimit = 16384;
+constexpr unsigned kTilePlaneBits = 16U;
+constexpr unsigned kTileThirdOffset = 48U;
+constexpr unsigned kTileSecondOffset = 32U;
+constexpr int kBankRadix = 10;
+constexpr int kPortSlots = 10;
 using RawDigits = std::vector<std::uint8_t>;
 struct MacroWork {
     std::uint64_t hits = 0, joins = 0, leaves = 0, skipped = 0, nodes = 0,
@@ -45,7 +64,8 @@ namespace macro_detail {
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
 inline int cartier_fault = 0;
 inline std::size_t cartier_completed = 0;
-inline std::size_t cartier_fault_start = 64;
+constexpr std::size_t first_fault_block = 64;
+inline std::size_t cartier_fault_start = first_fault_block;
 inline void cartier_test_fault(int kind) {
     if (cartier_fault == kind && cartier_completed >= cartier_fault_start) {
         throw Refused{};
@@ -56,7 +76,7 @@ inline void cartier_test_fault(int kind) {
 // plane is their complement, unused planes are zero, high lanes are dead.
 // Low lanes never depend on high lanes in digitplanes (left shifts and
 // addition), so this is an exact congruence of the full outgoing port.
-using Port = std::array<Word, 10>;
+using Port = std::array<Word, kPortSlots>;
 template <int M> Port encode(const State &state, int count) {
     const Word mask = bitplane_word::ones(static_cast<unsigned>(count));
     Port out{};
@@ -66,9 +86,9 @@ template <int M> Port encode(const State &state, int count) {
             out[slot++] = planes[static_cast<std::size_t>(digit)] & mask;
         }
     };
-    take(state.r, 10 / M);
+    take(state.r, kBankRadix / M);
     take(state.c, M);
-    take(state.s, 10 / M);
+    take(state.s, kBankRadix / M);
     take(state.t, M);
     return out;
 }
@@ -83,9 +103,9 @@ template <int M> State decode(const Port &port) {
         }
         planes[0] = ~used;
     };
-    put(state.r, 10 / M);
+    put(state.r, kBankRadix / M);
     put(state.c, M);
-    put(state.s, 10 / M);
+    put(state.s, kBankRadix / M);
     put(state.t, M);
     return state;
 }
@@ -97,22 +117,22 @@ struct NodeKey {
 };
 struct NodeHash {
     std::size_t operator()(const NodeKey &key_value) const {
-        return mix(mix(mix(0, key_value.a), key_value.b),
-                   key_value.leaf_length);
+        return mix(
+            {mix({mix({0, key_value.a}), key_value.b}), key_value.leaf_length});
     }
 };
 // Four 16-bit digit planes, not a base-ten integer. The width is an
 // exact spatial extent; leading and trailing zeroes remain distinct.
 inline unsigned tile_digit(Word bits, unsigned bit_index) {
     return unsigned((bits >> bit_index) & 1U) |
-           (unsigned((bits >> (16U + bit_index)) & 1U) << 1U) |
-           (unsigned((bits >> (32U + bit_index)) & 1U) << 2U) |
-           (unsigned((bits >> (48U + bit_index)) & 1U) << 3U);
+           (unsigned((bits >> (kTilePlaneBits + bit_index)) & 1U) << 1U) |
+           (unsigned((bits >> (kTileSecondOffset + bit_index)) & 1U) << 2U) |
+           (unsigned((bits >> (kTileThirdOffset + bit_index)) & 1U) << 3U);
 }
 inline void tile_put(Word &bits, unsigned bit_index, unsigned digit_value) {
     for (unsigned plane = 0; plane < 4; ++plane) {
         bits |= Word((digit_value >> plane) & 1U)
-                << ((16U * plane) + bit_index);
+                << ((kTilePlaneBits * plane) + bit_index);
     }
 }
 struct Node {
@@ -128,9 +148,9 @@ struct ActionKey {
 };
 struct ActionHash {
     std::size_t operator()(const ActionKey &key) const {
-        auto hash = mix(key.source, static_cast<Word>(key.lanes));
+        auto hash = mix({key.source, static_cast<Word>(key.lanes)});
         for (auto word : key.inlet) {
-            hash = mix(hash, word);
+            hash = mix({hash, word});
         }
         return hash;
     }
@@ -155,7 +175,13 @@ struct BandRegion {
     std::array<std::optional<CachedPort>, cartier::max_period> ports{};
     RegionWordMemo words{};
 
-    template <int M> Port outlet(std::size_t cut, int lanes, MacroWork &work) {
+    struct OutletInput {
+        std::size_t cut;
+        int lanes;
+        MacroWork &work;
+    };
+    template <int M> Port outlet(OutletInput input) {
+        const auto &[cut, lanes, work] = input;
         constexpr int base = 10 / M;
         const auto source_period = pointed.size();
         const auto cut_phase = (cut - origin) % source_period;
@@ -248,14 +274,10 @@ template <int M> class Bank {
 
   public:
     Bank(std::size_t width, bool pmull, MacroWork &work, std::uint64_t &updates)
-        : node_cap_(std::min<std::size_t>(16384, (width / 4) + 64)),
+        : node_cap_(
+              std::min<std::size_t>(kBankNodeLimit, (width / 4) + kNodeBase)),
           action_cap_(memo_limit(std::min<std::size_t>(
-#ifdef NUMBER_COMPILER_TEST_ACTION_CAP
-              128,
-#else
-              8192,
-#endif
-              (width / 8) + 32))),
+              kActionLimit, (width / kActionWidthDivisor) + kActionBase))),
           pmull_(pmull), work_(work), updates_(updates), words_(node_cap_),
           actions_(action_cap_) {
         nodes_.reserve(node_cap_ + 1);
@@ -266,8 +288,9 @@ template <int M> class Bank {
         // old one is destroyed before the next band is evaluated.
         work_.bytes = std::max<std::uint64_t>(
             work_.bytes,
-            (2 * ((128 * (node_cap_ + 1)) + (512 * action_cap_) + 16384)) +
-                (4 * (node_cap_ + 1)) + (8 * width));
+            (2 * ((kNodeBytes * (node_cap_ + 1)) +
+                  (kActionBytes * action_cap_) + kBankScratchOverhead)) +
+                (4 * (node_cap_ + 1)) + (kBytesPerWidth * width));
     }
     Id source(std::string_view digits) {
         struct Pending {
@@ -387,9 +410,13 @@ template <int M> class Bank {
                 auto state = decode<M>(current_inlet);
                 Word output = 0;
                 for (unsigned index = 0; index < node.width; ++index) {
-                    const auto digit = static_cast<unsigned>(digitplanes<M>(
-                        state, static_cast<int>(tile_digit(node.key.b, index)),
-                        lanes, true, pmull_));
+                    const auto digit = static_cast<unsigned>(digitplanes<M>({
+                        state,
+                        static_cast<int>(tile_digit(node.key.b, index)),
+                        lanes,
+                        true,
+                        pmull_,
+                    }));
                     tile_put(output, index, digit);
                     ++updates_;
                 }
@@ -421,8 +448,9 @@ template <int M> class Bank {
         }
     }
     Response apply(Id root, const Port &inlet, int lanes) {
-        const auto nodes = nodes_.size(), words = words_.size(),
-                   actions = actions_.size();
+        const auto nodes = nodes_.size();
+        const auto words = words_.size();
+        const auto actions = actions_.size();
         try {
             return apply_uncommitted(root, inlet, lanes);
         } catch (...) {
@@ -432,10 +460,11 @@ template <int M> class Bank {
             throw;
         }
     }
-    Id periodic_word_impl(
-        BandRegion &region, std::size_t width, std::size_t phase,
-        std::array<std::pair<std::size_t, std::size_t>, 256> &inserted,
-        std::size_t &count) {
+    Id periodic_word_impl(BandRegion &region, std::size_t width,
+                          std::size_t phase,
+                          std::array<std::pair<std::size_t, std::size_t>,
+                                     kWordMemoLimit> &inserted,
+                          std::size_t &count) {
         struct Pending {
             std::size_t width, phase, left_width;
             Id left;
@@ -499,7 +528,8 @@ template <int M> class Bank {
             (found != nullptr) && ((*found) != 0U)) {
             return *found;
         }
-        std::array<std::pair<std::size_t, std::size_t>, 256> inserted{};
+        std::array<std::pair<std::size_t, std::size_t>, kWordMemoLimit>
+            inserted{};
         std::size_t count = 0;
         try {
             return periodic_word_impl(region, width, phase, inserted, count);

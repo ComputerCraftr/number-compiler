@@ -11,6 +11,7 @@
 #include "open_period_fixed_binding.hpp"
 #include "open_period_source_binding.hpp"
 #include "periodic_edge_sweep.hpp"
+#include "periodic_ring.hpp"
 #include "periodic_rotor_binding.hpp"
 #include "pi_radix_window_binding.hpp"
 #include "q19_birth64.hpp"
@@ -24,97 +25,33 @@
 #include <cstdint>
 #include <exception>
 #include <new>
+#include <span>
 #include <string>
 #include <string_view>
 
 namespace {
-// Exact circular base-100 H action. The input is a packed byte ring.
-PyObject *periodic_h_batch(PyObject * /*unused*/, PyObject *args) {
-    const char *data = nullptr;
-    Py_ssize_t size = 0;
-    int multiplier = 0;
-    int steps = 0;
-    if (PyArg_ParseTuple(args, "y#ii:periodic_h_batch", &data, &size,
-                         &multiplier, &steps) == 0) {
-        return nullptr;
-    }
-    if (size < 1 || size > 32 || (multiplier != 2 && multiplier != 5) ||
-        steps < 0 || steps > 1024) {
-        PyErr_SetString(PyExc_ValueError, "invalid periodic H batch geometry");
-        return nullptr;
-    }
-    std::array<std::uint8_t, 32> current{};
-    std::array<std::uint8_t, 32> next{};
-    for (Py_ssize_t index = 0; index < size; ++index) {
-        current[static_cast<std::size_t>(index)] =
-            static_cast<std::uint8_t>(data[index]);
-        if (current[static_cast<std::size_t>(index)] >= 100) {
-            PyErr_SetString(PyExc_ValueError, "invalid periodic H cell");
-            return nullptr;
-        }
-    }
-    const auto initial = current;
-    int executed = 0;
-    int skipped = 0;
-    bool searching = true;
-    for (int step = 0; step < steps; ++step) {
-        for (Py_ssize_t index = 0; index < size; ++index) {
-            const auto idx = static_cast<std::size_t>(index);
-            const int previous =
-                current[static_cast<std::size_t>((index + size - 1) % size)];
-            const int value = current[idx];
-            next[idx] = periodic_edge_sweep::cell(
-                static_cast<unsigned>(previous), static_cast<unsigned>(value),
-                static_cast<unsigned>(multiplier));
-        }
-        current.swap(next);
-        ++executed;
-        if (searching) {
-            for (Py_ssize_t shift = 0; shift < size; ++shift) {
-                bool match = true;
-                for (Py_ssize_t index = 0; index < size; ++index) {
-                    if (current[static_cast<std::size_t>(index)] !=
-                        initial[static_cast<std::size_t>((index + shift) %
-                                                         size)]) {
-                        match = false;
-                        break;
-                    }
-                }
-                if (match) {
-                    const int period = step + 1;
-                    const int turns = (steps - period) / period;
-                    const auto offset = static_cast<Py_ssize_t>(
-                        (static_cast<long long>(turns) * shift) % size);
-                    for (Py_ssize_t index = 0; index < size; ++index) {
-                        next[static_cast<std::size_t>(index)] =
-                            current[static_cast<std::size_t>((index + offset) %
-                                                             size)];
-                    }
-                    current.swap(next);
-                    skipped = turns * period;
-                    step += skipped;
-                    searching = false;
-                    break;
-                }
-            }
-        }
-        if ((executed % 128) == 0 && PyErr_CheckSignals() < 0) {
-            return nullptr;
-        }
-    }
-    auto *output = PyBytes_FromStringAndSize(
-        reinterpret_cast<const char *>(current.data()), size);
-    if (output == nullptr) {
-        return nullptr;
-    }
-    return Py_BuildValue("Nii", output, executed, skipped);
-}
+constexpr int max_batch_steps = 1024;
+constexpr int max_batch_radix = 16;
+constexpr int max_batch_events = 8192;
+constexpr int packed_radix = 100;
+constexpr int decimal_half = 5;
+constexpr int signal_interval = 128;
+constexpr int edge_cells = 4096;
+constexpr int max_edge_steps = 8192;
+constexpr int edge_width_limit = 262144;
+constexpr int min_diagonal_steps = 128;
+constexpr int max_suffix_cells = 8'388'608;
+constexpr int max_terminal_digits = 1234;
+constexpr int wide_batch_cells = 256;
+
 // Bounded circular interior only; a native result is not source authority.
 PyObject *packed_even_h_batch(PyObject * /*unused*/, PyObject *args) {
     const char *data = nullptr;
     Py_ssize_t size = 0;
-    PyObject *radix_object = nullptr, *multiplier_object = nullptr;
-    PyObject *steps_object = nullptr, *events_object = nullptr;
+    PyObject *radix_object = nullptr;
+    PyObject *multiplier_object = nullptr;
+    PyObject *steps_object = nullptr;
+    PyObject *events_object = nullptr;
     if (PyArg_ParseTuple(args, "y#OOOO:packed_even_h_batch", &data, &size,
                          &radix_object, &multiplier_object, &steps_object,
                          &events_object) == 0) {
@@ -144,8 +81,9 @@ PyObject *packed_even_h_batch(PyObject * /*unused*/, PyObject *args) {
     if (PyErr_Occurred() != nullptr) {
         return nullptr;
     }
-    if (radix < 4 || radix > 16 || multiplier < 2 || multiplier > 16 ||
-        steps < 0 || steps > 1024 || max_events < 0 || max_events > 8192) {
+    if (radix < 4 || radix > max_batch_radix || multiplier < 2 ||
+        multiplier > max_batch_radix || steps < 0 || steps > max_batch_steps ||
+        max_events < 0 || max_events > max_batch_events) {
         PyErr_SetString(PyExc_ValueError, "invalid packed even H budget");
         return nullptr;
     }
@@ -173,7 +111,8 @@ PyObject *packed_even_h_batch(PyObject * /*unused*/, PyObject *args) {
 PyObject *open_even_h_pair(PyObject * /*unused*/, PyObject *args) {
     const char *data = nullptr;
     Py_ssize_t size = 0;
-    PyObject *radix_object = nullptr, *multiplier_object = nullptr;
+    PyObject *radix_object = nullptr;
+    PyObject *multiplier_object = nullptr;
     PyObject *ports_object = nullptr;
     if (PyArg_ParseTuple(args, "y#OOO:open_even_h_pair", &data, &size,
                          &radix_object, &multiplier_object,
@@ -195,9 +134,9 @@ PyObject *open_even_h_pair(PyObject * /*unused*/, PyObject *args) {
     if (PyErr_Occurred() != nullptr) {
         return nullptr;
     }
-    if (radix < 4 || radix > 16 || radix % 2 != 0 || multiplier < 2 ||
-        multiplier > radix || radix % multiplier != 0 || size < 3 ||
-        size > 4098) {
+    if (radix < 4 || radix > max_batch_radix || radix % 2 != 0 ||
+        multiplier < 2 || multiplier > radix || radix % multiplier != 0 ||
+        size < 3 || size > edge_cells + 2) {
         PyErr_SetString(PyExc_ValueError, "invalid open H window geometry");
         return nullptr;
     }
@@ -251,8 +190,8 @@ PyObject *finite_even_h_batch_impl(PyObject *args, std::size_t max_cells) {
     if (PyErr_Occurred() != nullptr) {
         return nullptr;
     }
-    if (radix < 4 || radix > 16 || multiplier < 2 || multiplier > 16 ||
-        pairs < 0 || pairs > 1024) {
+    if (radix < 4 || radix > max_batch_radix || multiplier < 2 ||
+        multiplier > max_batch_radix || pairs < 0 || pairs > max_batch_steps) {
         PyErr_SetString(PyExc_ValueError, "invalid finite even H budget");
         return nullptr;
     }
@@ -273,34 +212,38 @@ PyObject *finite_even_h_batch_impl(PyObject *args, std::size_t max_cells) {
 }
 
 PyObject *finite_even_h_batch(PyObject * /*unused*/, PyObject *args) {
-    return finite_even_h_batch_impl(args, 32);
+    return finite_even_h_batch_impl(args, periodic_ring::capacity);
 }
 
 // Not connected to any physical query until a source owner reserves scratch.
 PyObject *finite_even_h_wide_batch(PyObject * /*unused*/, PyObject *args) {
-    return finite_even_h_batch_impl(args, 256);
+    return finite_even_h_batch_impl(args, wide_batch_cells);
 }
 
 PyObject *periodic_h_edges(PyObject * /*unused*/, PyObject *args) {
     const char *left = nullptr;
     const char *right = nullptr;
-    Py_ssize_t left_size = 0, right_size = 0;
-    int multiplier = 0, steps = 0;
+    Py_ssize_t left_size = 0;
+    Py_ssize_t right_size = 0;
+    int multiplier = 0;
+    int steps = 0;
     if (PyArg_ParseTuple(args, "y#y#ii:periodic_h_edges", &left, &left_size,
                          &right, &right_size, &multiplier, &steps) == 0) {
         return nullptr;
     }
-    if (steps < 1 || steps > 1024 || left_size < steps || right_size < steps ||
-        left_size > 2048 || right_size > 4096 - steps ||
-        (multiplier != 2 && multiplier != 5)) {
+    if (steps < 1 || steps > max_batch_steps || left_size < steps ||
+        right_size < steps || left_size > edge_cells / 2 ||
+        right_size > edge_cells - steps ||
+        (multiplier != 2 && multiplier != decimal_half)) {
         PyErr_SetString(PyExc_ValueError, "invalid periodic H edge geometry");
         return nullptr;
     }
-    std::array<std::uint8_t, 4096> left_input{}, right_input{};
+    std::array<std::uint8_t, edge_cells> left_input{};
+    std::array<std::uint8_t, edge_cells> right_input{};
     for (Py_ssize_t index = 0; index < left_size; ++index) {
         left_input[static_cast<std::size_t>(index)] =
             static_cast<std::uint8_t>(left[index]);
-        if (left_input[static_cast<std::size_t>(index)] >= 100) {
+        if (left_input[static_cast<std::size_t>(index)] >= packed_radix) {
             PyErr_SetString(PyExc_ValueError, "invalid periodic H edge cell");
             return nullptr;
         }
@@ -308,7 +251,7 @@ PyObject *periodic_h_edges(PyObject * /*unused*/, PyObject *args) {
     for (Py_ssize_t index = 0; index < right_size; ++index) {
         right_input[static_cast<std::size_t>(index)] =
             static_cast<std::uint8_t>(right[index]);
-        if (right_input[static_cast<std::size_t>(index)] >= 100) {
+        if (right_input[static_cast<std::size_t>(index)] >= packed_radix) {
             PyErr_SetString(PyExc_ValueError, "invalid periodic H edge cell");
             return nullptr;
         }
@@ -321,7 +264,8 @@ PyObject *periodic_h_edges(PyObject * /*unused*/, PyObject *args) {
         periodic_edge_sweep::sweep(
             right_input, static_cast<std::size_t>(right_size + step + 1),
             factor);
-        if ((step % 128) == 127 && PyErr_CheckSignals() < 0) {
+        if ((step % signal_interval) == signal_interval - 1 &&
+            PyErr_CheckSignals() < 0) {
             return nullptr;
         }
     }
@@ -336,7 +280,8 @@ PyObject *multiply_impl(PyObject *args, int report_work) {
     if (PyArg_ParseTuple(args, "s#L", &data, &size, &steps) == 0) {
         return nullptr;
     }
-    if (size < 1 || size > 262144 || steps < 128 || steps > 8192) {
+    if (size < 1 || size > edge_width_limit || steps < min_diagonal_steps ||
+        steps > max_edge_steps) {
         PyErr_SetString(PyExc_ValueError,
                         "reflected multiply exceeds bounded geometry");
         return nullptr;
@@ -420,7 +365,12 @@ PyObject *multiply_front_profiled(PyObject * /*unused*/, PyObject *args) {
 PyObject *cut_aperture_impl(PyObject *args, bool retain_source) {
     const char *data = nullptr;
     Py_ssize_t size = 0;
-    int offset = 0, width = 0, phase = 0, halo = 0, pairs = 0, stop = 0;
+    int offset = 0;
+    int width = 0;
+    int phase = 0;
+    int halo = 0;
+    int pairs = 0;
+    int stop = 0;
     unsigned long long cap = 0;
     if (PyArg_ParseTuple(args, "y#iiiiiiK", &data, &size, &offset, &width,
                          &phase, &halo, &pairs, &stop, &cap) == 0) {
@@ -462,9 +412,12 @@ PyObject *cut_aperture_rail(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyObject *cut_diagonal_inlet(PyObject * /*unused*/, PyObject *args) {
-    const char *data = nullptr, *support = nullptr;
-    Py_ssize_t size = 0, support_size = 0;
-    int ticks = 0, count = 0;
+    const char *data = nullptr;
+    const char *support = nullptr;
+    Py_ssize_t size = 0;
+    Py_ssize_t support_size = 0;
+    int ticks = 0;
+    int count = 0;
     unsigned long long cap = 0;
     if (PyArg_ParseTuple(args, "y#y#iiK", &data, &size, &support, &support_size,
                          &ticks, &count, &cap) == 0) {
@@ -503,10 +456,16 @@ PyObject *cut_diagonal_inlet(PyObject * /*unused*/, PyObject *args) {
 
 PyObject *suffix_residual(PyObject * /*unused*/, PyObject *args) {
     const char *data = nullptr;
-    Py_ssize_t size = 0, offset = 0, max_cells = 0;
-    Py_ssize_t current_start = 0, current_count = 0;
-    Py_ssize_t previous_start = 0, previous_count = 0;
-    int demand = 0, period = 0, quiet = 0;
+    Py_ssize_t size = 0;
+    Py_ssize_t offset = 0;
+    Py_ssize_t max_cells = 0;
+    Py_ssize_t current_start = 0;
+    Py_ssize_t current_count = 0;
+    Py_ssize_t previous_start = 0;
+    Py_ssize_t previous_count = 0;
+    int demand = 0;
+    int period = 0;
+    int quiet = 0;
     if (PyArg_ParseTuple(args, "y#iiinnnnnn", &data, &size, &demand, &period,
                          &quiet, &offset, &max_cells, &current_start,
                          &current_count, &previous_start,
@@ -514,22 +473,25 @@ PyObject *suffix_residual(PyObject * /*unused*/, PyObject *args) {
         return nullptr;
     }
     if (size < 1 || demand < 1 || period < 1 || (quiet != 0 && quiet != 1) ||
-        offset < 0 || max_cells < 0 ||
-        max_cells > Py_ssize_t{8} * 1024 * 1024 || current_start < 0 ||
-        current_count < 0 || previous_start < 0 || previous_count < 0) {
+        offset < 0 || max_cells < 0 || max_cells > max_suffix_cells ||
+        current_start < 0 || current_count < 0 || previous_start < 0 ||
+        previous_count < 0) {
         PyErr_SetString(PyExc_ValueError, "invalid C0 suffix residual request");
         return nullptr;
     }
     try {
-        const auto result = reflected_multiply::c0_suffix_residual(
+        const auto result = reflected_multiply::c0_suffix_residual({
             std::string_view(data, static_cast<std::size_t>(size)),
-            static_cast<std::size_t>(demand), static_cast<std::size_t>(period),
-            quiet != 0, static_cast<std::size_t>(offset),
+            static_cast<std::size_t>(demand),
+            static_cast<std::size_t>(period),
+            quiet != 0,
+            static_cast<std::size_t>(offset),
             static_cast<std::uint64_t>(max_cells),
             static_cast<std::size_t>(current_start),
             static_cast<std::size_t>(current_count),
             static_cast<std::size_t>(previous_start),
-            static_cast<std::size_t>(previous_count));
+            static_cast<std::size_t>(previous_count),
+        });
         if (PyErr_CheckSignals() < 0) {
             return nullptr;
         }
@@ -551,7 +513,8 @@ PyObject *suffix_residual(PyObject * /*unused*/, PyObject *args) {
 
 PyObject *clipped_reflected(PyObject * /*unused*/, PyObject *args) {
     PyObject *packed = nullptr;
-    Py_ssize_t offset = 0, cap = 0;
+    Py_ssize_t offset = 0;
+    Py_ssize_t cap = 0;
     int start = 0;
     if (PyArg_ParseTuple(args, "Onin", &packed, &offset, &start, &cap) == 0) {
         return nullptr;
@@ -599,7 +562,10 @@ PyObject *advance_decimal_edges(PyObject * /*unused*/, PyObject *args) {
     const char *low_data = nullptr;
     Py_ssize_t high_size = 0;
     Py_ssize_t low_size = 0;
-    int width = 0, ticks = 0, multiplier = 0, max_width = 0;
+    int width = 0;
+    int ticks = 0;
+    int multiplier = 0;
+    int max_width = 0;
     if (PyArg_ParseTuple(args, "y#y#iiii", &high_data, &high_size, &low_data,
                          &low_size, &width, &ticks, &multiplier,
                          &max_width) == 0) {
@@ -607,12 +573,12 @@ PyObject *advance_decimal_edges(PyObject * /*unused*/, PyObject *args) {
     }
     if (high_size < 1 || high_size != low_size || width < 2 ||
         high_size > width / 2 || ticks < 0 || max_width < 0 ||
-        (multiplier != 1 && multiplier != 2 && multiplier != 5)) {
+        (multiplier != 1 && multiplier != 2 && multiplier != decimal_half)) {
         PyErr_SetString(PyExc_ValueError, "invalid decimal edge geometry");
         return nullptr;
     }
-    constexpr int edge_width_limit = 262144;
-    if (width > edge_width_limit || ticks > 8192) {
+
+    if (width > edge_width_limit || ticks > max_edge_steps) {
         return Py_BuildValue("OOiK", Py_None, Py_None, 0, 0ULL);
     }
     const auto high =
@@ -620,7 +586,7 @@ PyObject *advance_decimal_edges(PyObject * /*unused*/, PyObject *args) {
     const auto low =
         std::string_view(low_data, static_cast<std::size_t>(low_size));
     const auto digit = [](char cell) {
-        return static_cast<unsigned char>(cell) <= 9;
+        return static_cast<unsigned char>(cell) < periodic_edge_sweep::kRadix;
     };
     if (high.front() == 0 || !std::ranges::all_of(high, digit) ||
         !std::ranges::all_of(low, digit)) {
@@ -629,9 +595,13 @@ PyObject *advance_decimal_edges(PyObject * /*unused*/, PyObject *args) {
     }
     try {
         const auto result = decimal_edges::advance(
-            high, low, static_cast<std::size_t>(width),
-            static_cast<std::size_t>(ticks), multiplier,
-            static_cast<std::size_t>(std::min(max_width, edge_width_limit)));
+            high, low,
+            {
+                static_cast<std::size_t>(width),
+                static_cast<std::size_t>(ticks),
+                multiplier,
+                static_cast<std::size_t>(std::min(max_width, edge_width_limit)),
+            });
         if (PyErr_CheckSignals() < 0) {
             return nullptr;
         }
@@ -652,15 +622,16 @@ PyObject *advance_decimal_edges(PyObject * /*unused*/, PyObject *args) {
 constexpr std::size_t terminal_depth_limit = 64;
 using Cone = std::array<int, (2 * terminal_depth_limit) + 2>;
 
-void advance_cone(Cone &digits, std::size_t size, std::size_t ticks) {
+void advance_cone(std::span<int> digits, std::size_t ticks) {
     for (std::size_t tick = 0; tick < ticks; ++tick) {
         const bool even = tick % 2 == 0;
-        for (std::size_t end = size; end > 0; --end) {
+        for (std::size_t end = digits.size(); end > 0; --end) {
             const std::size_t index = end - 1;
             const int west = index == 0 ? 0 : digits[index - 1];
             const int cell = digits[index];
-            digits[index] = even ? (2 * (cell % 5)) + (west / 5)
-                                 : (2 * (west % 5)) + (cell / 5);
+            digits[index] =
+                even ? (2 * (cell % decimal_half)) + (west / decimal_half)
+                     : (2 * (west % decimal_half)) + (cell / decimal_half);
         }
     }
 }
@@ -673,7 +644,7 @@ PyObject *c0_terminal_border(PyObject * /*unused*/, PyObject *args) {
         return nullptr;
     }
     if (depth < 1 || static_cast<std::size_t>(depth) > terminal_depth_limit ||
-        length < 1 || length > 1234) {
+        length < 1 || length > max_terminal_digits) {
         PyErr_SetString(PyExc_ValueError, "invalid terminal C0 geometry");
         return nullptr;
     }
@@ -689,15 +660,17 @@ PyObject *c0_terminal_border(PyObject * /*unused*/, PyObject *args) {
     if (width <= 2 * size) {
         Py_RETURN_NONE;
     }
-    Cone lead{}, trail{};
+    Cone lead{};
+    Cone trail{};
     const std::size_t start = width - size;
     for (std::size_t index = 0; index < size; ++index) {
         lead[index] = word[index] - '0';
         trail[index] = word[start + index] - '0';
     }
-    advance_cone(lead, size, ticks);
-    advance_cone(trail, size + ticks, ticks);
-    std::size_t left = 0, right = size + ticks - 1;
+    advance_cone(std::span{lead}.first(size), ticks);
+    advance_cone(std::span{trail}.first(size + ticks), ticks);
+    std::size_t left = 0;
+    std::size_t right = size + ticks - 1;
     while (left < ticks && lead[left] == 0) {
         ++left;
     }
@@ -743,14 +716,17 @@ PyObject *q19_birth64_action(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyObject *q19_birth64_search(PyObject * /*unused*/, PyObject *args) {
-    const char *data = nullptr, *initial = nullptr;
-    Py_ssize_t length = 0, initial_length = 0;
+    const char *data = nullptr;
+    const char *initial = nullptr;
+    Py_ssize_t length = 0;
+    Py_ssize_t initial_length = 0;
     int state = 0;
     if (PyArg_ParseTuple(args, "y#y#i", &data, &length, &initial,
                          &initial_length, &state) == 0) {
         return nullptr;
     }
-    if (initial_length != 40 || state < 0 || state >= 20) {
+    if (initial_length != q19_birth64::table_response_slots || state < 0 ||
+        state >= q19_birth64::carry_state_count) {
         PyErr_SetString(PyExc_ValueError, "invalid Q19 initial action");
         return nullptr;
     }
@@ -948,7 +924,7 @@ PyMethodDef methods[] = {
     },
     {
         "periodic_h_batch",
-        periodic_h_batch,
+        periodic_ring::periodic_h_batch,
         METH_VARARGS,
         "Advance a bounded packed periodic H ring.",
     },

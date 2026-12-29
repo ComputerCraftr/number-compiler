@@ -65,7 +65,7 @@ void check_pair(int radix, int multiplier) {
                 step_digit(first, carry_digit(second, radix, multiplier), radix,
                            multiplier);
             const auto actual = reflected_multiply::packed_even_h::pair(
-                previous, current, radix, multiplier);
+                {previous, current, radix, multiplier});
             assert(actual.cell == low + (radix * high));
             assert(actual.low.c1 == carry_digit(hp, radix, multiplier));
             assert(actual.low.c2 == carry_digit(first, radix, multiplier));
@@ -78,7 +78,7 @@ void check_pair(int radix, int multiplier) {
             const auto encoded = reflected_multiply::packed_even_h::token(
                 actual.low, multiplier, divisor);
             const auto decoded = reflected_multiply::packed_even_h::decode(
-                encoded, multiplier, divisor);
+                {encoded, multiplier, divisor});
             assert(decoded.c1 == actual.low.c1 && decoded.c2 == actual.low.c2 &&
                    decoded.r1 == actual.low.r1 && decoded.r2 == actual.low.r2);
             assert(reflected_multiply::packed_even_h::token(

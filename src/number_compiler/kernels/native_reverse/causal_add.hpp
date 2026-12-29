@@ -47,9 +47,14 @@ struct Result {
     Work work;
 };
 // Source pair coefficients are exact, not residues or a carry trace.
-Result advance(const std::vector<std::uint8_t> &source, std::uint64_t steps,
-               int height, int block_width, std::uint64_t byte_cap,
-               bool emit_digits = true);
+struct AdvanceOptions {
+    std::uint64_t steps;
+    int height;
+    int block_width;
+    std::uint64_t byte_cap;
+    bool emit_digits = true;
+};
+Result advance(const std::vector<std::uint8_t> &source, AdvanceOptions options);
 struct FoldedResult {
     std::vector<std::uint8_t> pairs;
     int center = -1;
@@ -57,10 +62,15 @@ struct FoldedResult {
 };
 // Source and endpoint hold the outer half in LSD-first order. The optional
 // center is an ordinary decimal digit, or -1 for an even-width source.
-FoldedResult advance_folded(const std::vector<std::uint8_t> &half, int center,
-                            std::uint64_t steps, std::uint64_t byte_cap,
-                            bool joint_enabled = false,
-                            bool track_width = false);
+struct FoldedOptions {
+    int center;
+    std::uint64_t steps;
+    std::uint64_t byte_cap;
+    bool joint_enabled = false;
+    bool track_width = false;
+};
+FoldedResult advance_folded(const std::vector<std::uint8_t> &half,
+                            FoldedOptions options);
 struct GuardResult {
     std::uint32_t
         mask; // bit 0 failure, bit q+1 successful first-interior endpoint

@@ -413,6 +413,118 @@ def select_xor_namespace(data: bytes) -> dict[str, Any]:
         raise ValueError("expected one octal word namespace") from exc
 
 
+def select_xor_query_namespace(
+    data: bytes,
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Select entry authority from one Clang namespace capture, preserving IDs."""
+    namespace = json.loads(data)
+    if (
+        not isinstance(namespace, dict)
+        or namespace.get("kind") != "NamespaceDecl"
+        or namespace.get("name") != "xor_rational_query"
+    ):
+        raise ValueError("expected exact XOR source namespace")
+
+    def pick(
+        nodes: list[dict[str, Any]], kind: str, name: str, signature: str | None = None
+    ) -> dict[str, Any]:
+        matches = [
+            node
+            for node in nodes
+            if node.get("kind") == kind
+            and node.get("name") == name
+            and (signature is None or node.get("type", {}).get("qualType") == signature)
+        ]
+        if len(matches) != 1:
+            raise ValueError(f"expected one {kind} declaration {name}")
+        return matches[0]
+
+    namespace_loc = namespace.get("loc")
+    namespace_range = namespace.get("range")
+    if not isinstance(namespace_loc, dict) or not isinstance(namespace_range, dict):
+        raise ValueError("missing XOR namespace location")
+    source_file = namespace_loc.get("file")
+    begin = namespace_range.get("begin", {}).get("offset")
+    end = namespace_range.get("end", {}).get("offset")
+    if (
+        not isinstance(source_file, str)
+        or not source_file
+        or not isinstance(begin, int)
+        or not isinstance(end, int)
+        or begin > end
+    ):
+        raise ValueError("invalid XOR namespace source range")
+
+    def inherit_location(node: dict[str, Any]) -> None:
+        loc = node.get("loc")
+        span = node.get("range")
+        if not isinstance(loc, dict) or not isinstance(span, dict):
+            raise ValueError("missing XOR declaration source location")
+        offset = loc.get("offset")
+        start = span.get("begin", {}).get("offset")
+        stop = span.get("end", {}).get("offset")
+        if (
+            not all(isinstance(value, int) for value in (offset, start, stop))
+            or not (begin <= start <= offset <= stop <= end)
+            or loc.get("file", source_file) != source_file
+            or span.get("begin", {}).get("file", source_file) != source_file
+            or span.get("end", {}).get("file", source_file) != source_file
+        ):
+            raise ValueError("XOR declaration outside namespace source range")
+        node["loc"] = {**loc, "file": source_file}
+
+    children = [node for node in namespace.get("inner", []) if isinstance(node, dict)]
+    source = pick(children, "CXXRecordDecl", "Source")
+    methods = [node for node in source.get("inner", []) if isinstance(node, dict)]
+    result = {
+        name: pick(children, "VarDecl", name)
+        for name in (
+            "max_band",
+            "max_whole",
+            "max_lower",
+            "octal_radix",
+            "max_rational_numerator",
+            "max_small_radicand",
+            "max_root_whole",
+            "selected_word_digits",
+        )
+    }
+    result.update(
+        {
+            name: pick(children, "CXXRecordDecl", name)
+            for name in ("RationalInput", "RootInput", "SourceQuery")
+        }
+    )
+    result.update(
+        {
+            name: pick(children, "FunctionDecl", name)
+            for name in ("issue", "issue_root", "issue_source")
+        }
+    )
+    result["set_whole"] = pick(methods, "CXXMethodDecl", "set_whole")
+    for key, sig in (
+        ("rational_ctor", "void (RationalInput)"),
+        ("root_ctor", "void (RootInput)"),
+    ):
+        result[key] = pick(methods, "CXXConstructorDecl", "Source", sig)
+    for node in result.values():
+        inherit_location(node)
+    seam = {
+        "issue": result["issue_source"],
+        "query_type": result["SourceQuery"],
+        "band_type": pick(children, "CXXRecordDecl", "BandRequest"),
+        "read_state": pick(methods, "CXXRecordDecl", "ReadState"),
+        "projection": pick(children, "VarDecl", "max_projection_digits"),
+        "band": pick(methods, "CXXMethodDecl", "band"),
+        "resolve": pick(methods, "CXXMethodDecl", "resolve_inlet"),
+        "selected": pick(methods, "CXXMethodDecl", "select_output"),
+        "populate": pick(methods, "CXXMethodDecl", "populate_faces"),
+    }
+    for node in seam.values():
+        inherit_location(node)
+    return result, seam
+
+
 def capture_xor_binding(compiler: Path, directory: Path, args: list[str]) -> int:
     """Capture the inline XOR row from the actual production binding compile."""
     inspect = inspection_args(args)
@@ -437,36 +549,7 @@ def capture_xor_binding(compiler: Path, directory: Path, args: list[str]) -> int
         raise ValueError("expected exactly one selected octal row")
     caller_ast = dump("octal_word")
     caller = select_xor_namespace(caller_ast)
-    seam: dict[str, dict[str, Any]] = {}
-    for name, selector in (
-        ("issue", "xor_rational_query::issue_source"),
-        ("band", "xor_rational_query::Source::band"),
-    ):
-        raw = dump(selector)
-        seam[name] = json.loads(raw)
-    entry: dict[str, dict[str, Any]] = {}
-    for name, selector, kind in (
-        ("issue", "xor_rational_query::issue", "FunctionDecl"),
-        ("issue_root", "xor_rational_query::issue_root", "FunctionDecl"),
-        ("set_whole", "xor_rational_query::Source::set_whole", "CXXMethodDecl"),
-        *(
-            (name, f"xor_rational_query::{name}", "VarDecl")
-            for name in ("max_band", "max_whole", "max_lower")
-        ),
-    ):
-        raw = dump(selector)
-        entry[name] = select_xor_declaration(raw, kind, name)
-    constructors = dump("xor_rational_query::Source::Source")
-    for name, signature in (
-        ("rational_ctor", "void (unsigned int, unsigned int, unsigned int)"),
-        (
-            "root_ctor",
-            "void (unsigned int, unsigned int, unsigned int, unsigned int, RootRefine, void *)",
-        ),
-    ):
-        entry[name] = select_xor_declaration(
-            constructors, "CXXConstructorDecl", "Source", signature=signature
-        )
+    entry, seam = select_xor_query_namespace(dump("xor_rational_query"))
     policy = capture_input_policy(
         compiler, (tree, caller, *seam.values(), *entry.values()), before[0]
     )

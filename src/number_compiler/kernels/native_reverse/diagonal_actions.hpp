@@ -23,14 +23,55 @@ namespace reflected_multiply {
 using u32 = std::uint32_t;
 using I = std::int64_t;
 constexpr int MAX_SIDE = 7;
+constexpr int decimal_radix = 10;
+constexpr int five_factor = 5;
+constexpr unsigned rank_shift = 16U;
+constexpr int strip_rows = 6;
+constexpr int strip_ports = strip_rows + 2;
+constexpr int pair_ranks = decimal_radix * decimal_radix;
+constexpr int chart_ranks = pair_ranks * pair_ranks;
+constexpr int half_chart = chart_ranks / 2;
+constexpr std::uint64_t macro_base_bytes = 262144;
+constexpr std::uint64_t macro_column_bytes = 8;
 constexpr u32 RANK_MASK = 0xFFFF;
 
 static constexpr int phase_at(I position) {
     return static_cast<int>(position % 2 != 0);
 }
 
-static constexpr std::pair<int, int> gate(int multiplier, int base, bool odd,
-                                          int inlet, int digit) {
+struct Radices {
+    int multiplier;
+    int base;
+};
+struct SquareShape {
+    int side;
+    int multiplier;
+};
+struct BoundaryRanks {
+    int west;
+    int south;
+};
+struct WaveRange {
+    int lo;
+    int hi;
+};
+struct WaveTimes {
+    I start;
+    I stop;
+};
+struct JointPoint {
+    I tick;
+    I column;
+};
+struct MacroShape {
+    I width;
+    int multiplier;
+    int side;
+    I ticks;
+};
+static constexpr std::pair<int, int> gate(Radices radices, bool odd, int inlet,
+                                          int digit) {
+    const auto [multiplier, base] = radices;
     const int combined =
         odd ? (multiplier * digit) + inlet : (multiplier * inlet) + digit;
     return odd ? std::pair{combined % base, combined / base}
@@ -40,57 +81,63 @@ static constexpr std::pair<int, int> gate(int multiplier, int base, bool odd,
 // Exact responses of the first two columns to three zero-west blocks.
 // Each table entry records all six east ports and both final north ports.
 constexpr auto zero_west_strip_table(int multiplier) {
-    std::array<std::array<int, 8>, 10> table{};
-    const int base = 10 / multiplier;
-    for (int south = 0; south < 10; ++south) {
+    std::array<std::array<int, strip_ports>, decimal_radix> table{};
+    const int base = decimal_radix / multiplier;
+    for (int south = 0; south < decimal_radix; ++south) {
         int row[2]{south % base, south / base};
-        for (int step = 0; step < 6; ++step) {
+        for (int step = 0; step < strip_rows; ++step) {
             int carry = 0;
             for (int column = 0; column < 2; ++column) {
                 const auto result =
-                    gate(multiplier, base, (1 + step + column) % 2 != 0, carry,
-                         row[column]);
+                    gate({multiplier, base}, (1 + step + column) % 2 != 0,
+                         carry, row[column]);
                 carry = result.first;
                 row[column] = result.second;
             }
             table[std::size_t(south)][std::size_t(step)] = carry;
         }
-        table[std::size_t(south)][6] = row[0];
-        table[std::size_t(south)][7] = row[1];
+        table[std::size_t(south)][strip_rows] = row[0];
+        table[std::size_t(south)][strip_rows + 1] = row[1];
     }
     return table;
 }
 inline constexpr auto ZERO_WEST_DOUBLE = zero_west_strip_table(2);
-inline constexpr auto ZERO_WEST_FIVE = zero_west_strip_table(5);
+inline constexpr auto ZERO_WEST_FIVE = zero_west_strip_table(five_factor);
 
 // The same exact cell law describes both the finite table and its scalar
 // oracle. Boundary ranks use least-significant mixed-radix digits first.
-static constexpr std::pair<int, int> direct_square(int side, int multiplier,
-                                                   int phase, int west,
-                                                   int south,
+static constexpr std::pair<int, int> direct_square(SquareShape shape, int phase,
+                                                   BoundaryRanks inputs,
                                                    bool allow_reset = false) {
-    if (side < 1 || side > MAX_SIDE || (multiplier != 2 && multiplier != 5)) {
+    const auto [side, multiplier] = shape;
+    auto [west, south] = inputs;
+    if (side < 1 || side > MAX_SIDE ||
+        (multiplier != 2 && multiplier != five_factor)) {
         throw std::runtime_error("invalid diagonal square");
     }
-    const int base = 10 / multiplier;
-    const bool zero_strip = allow_reset && side == 6 && phase == 1 && west == 0;
-    int west_radix[MAX_SIDE]{}, south_radix[MAX_SIDE]{};
-    int inlet[MAX_SIDE]{}, row[MAX_SIDE]{}, east[MAX_SIDE]{};
+    const int base = decimal_radix / multiplier;
+    const bool zero_strip =
+        allow_reset && side == strip_rows && phase == 1 && west == 0;
+    int west_radix[MAX_SIDE]{};
+    int south_radix[MAX_SIDE]{};
+    int inlet[MAX_SIDE]{};
+    int row[MAX_SIDE]{};
+    int east[MAX_SIDE]{};
     for (int port = 0; port < side; ++port) {
         west_radix[port] = phase_at(phase + port) != 0 ? multiplier : base;
-        south_radix[port] = 10 / west_radix[port];
+        south_radix[port] = decimal_radix / west_radix[port];
         inlet[port] = west % west_radix[port];
         west /= west_radix[port];
         row[port] = south % south_radix[port];
         south /= south_radix[port];
     }
-    std::array<int, 8> strip{};
+    std::array<int, strip_ports> strip{};
     if (zero_strip) {
         const int rank = row[0] + (base * row[1]);
         strip = multiplier == 2 ? ZERO_WEST_DOUBLE[std::size_t(rank)]
                                 : ZERO_WEST_FIVE[std::size_t(rank)];
-        row[0] = strip[6];
-        row[1] = strip[7];
+        row[0] = strip[strip_rows];
+        row[1] = strip[strip_rows + 1];
     }
     for (int row_index = 0; row_index < side; ++row_index) {
         int carry =
@@ -98,7 +145,7 @@ static constexpr std::pair<int, int> direct_square(int side, int multiplier,
         for (int column_index = zero_strip ? 2 : 0; column_index < side;
              ++column_index) {
             const auto out =
-                gate(multiplier, base,
+                gate({multiplier, base},
                      phase_at(phase + column_index + row_index) != 0, carry,
                      row[column_index]);
             carry = out.first;
@@ -107,7 +154,8 @@ static constexpr std::pair<int, int> direct_square(int side, int multiplier,
         east[row_index] = carry;
     }
     const bool swap_radix = phase_at(side - 1) != 0;
-    int east_rank = 0, north_rank = 0;
+    int east_rank = 0;
+    int north_rank = 0;
     for (int port = side - 1; port >= 0; --port) {
         east_rank =
             (east_rank * (swap_radix ? west_radix[port] : south_radix[port])) +
@@ -126,75 +174,88 @@ small_table() {
     const int west_ranks =
         spatial::rank_count(Multiplier == 2 ? 0 : 2, spatial::west, Side);
     for (int column_value = 0; column_value < Count; ++column_value) {
-        const auto [east, north] =
-            direct_square(Side, Multiplier, 0, column_value % west_ranks,
-                          column_value / west_ranks);
+        const auto [east, north] = direct_square(
+            {Side, Multiplier}, 0,
+            {column_value % west_ranks, column_value / west_ranks});
         table[static_cast<std::size_t>(column_value)] =
-            u32(east) | (u32(north) << 16U);
+            u32(east) | (u32(north) << rank_shift);
     }
     return table;
 }
-static constexpr auto SIDE_ONE_DOUBLE = small_table<1, 2, 5>();
-static constexpr auto SIDE_ONE_FIVE = small_table<1, 5, 5>();
+static constexpr auto SIDE_ONE_DOUBLE = small_table<1, 2, five_factor>();
+static constexpr auto SIDE_ONE_FIVE =
+    small_table<1, five_factor, five_factor>();
 static constexpr auto SIDE_TWO_DOUBLE = small_table<2, 2, 50>();
-static constexpr auto SIDE_TWO_FIVE = small_table<2, 5, 50>();
+static constexpr auto SIDE_TWO_FIVE = small_table<2, five_factor, 50>();
 static constexpr auto SIDE_THREE_DOUBLE = small_table<3, 2, 500>();
-static constexpr auto SIDE_THREE_FIVE = small_table<3, 5, 500>();
+static constexpr auto SIDE_THREE_FIVE = small_table<3, five_factor, 500>();
 static constexpr std::pair<int, int> small_two(int west, int south) {
-    const int rank = west + (10 * south);
+    const int rank = west + (decimal_radix * south);
     const bool complement = rank >= 50;
-    const auto packed =
-        SIDE_TWO_DOUBLE[std::size_t(complement ? 99 - rank : rank)];
-    const int east = int(packed & RANK_MASK), north = int(packed >> 16U);
-    return complement ? std::pair{9 - east, 9 - north} : std::pair{east, north};
+    const auto packed = SIDE_TWO_DOUBLE[std::size_t(
+        complement ? (pair_ranks - 1) - rank : rank)];
+    const int east = int(packed & RANK_MASK);
+    const int north = int(packed >> rank_shift);
+    return complement ? std::pair{(decimal_radix - 1) - east,
+                                  (decimal_radix - 1) - north}
+                      : std::pair{east, north};
 }
 static constexpr auto side_four_forward() {
-    std::array<u32, 5000> table{};
-    for (int index = 0; index < 5000; ++index) {
-        const int west = index % 100, south = index / 100;
-        auto sw = small_two(west % 10, south % 10);
-        auto se = small_two(sw.first, south / 10);
-        auto nw = small_two(west / 10, sw.second);
+    std::array<u32, half_chart> table{};
+    for (int index = 0; index < half_chart; ++index) {
+        const int west = index % pair_ranks;
+        const int south = index / pair_ranks;
+        auto sw = small_two(west % decimal_radix, south % decimal_radix);
+        auto se = small_two(sw.first, south / decimal_radix);
+        auto nw = small_two(west / decimal_radix, sw.second);
         auto ne = small_two(nw.first, se.second);
-        table[std::size_t(index)] = u32(se.first + (10 * ne.first)) |
-                                    (u32(nw.second + (10 * ne.second)) << 16U);
+        table[std::size_t(index)] =
+            u32(se.first + (decimal_radix * ne.first)) |
+            (u32(nw.second + (decimal_radix * ne.second)) << rank_shift);
     }
     return table;
 }
 static constexpr auto SIDE_FOUR_DOUBLE = side_four_forward();
-static constexpr int reverse_rank_four(int rank, int phase) {
+template <int Phase> static constexpr int reverse_rank_four(int rank) {
     int reversed = 0;
     for (int index = 0; index < 4; ++index) {
-        int radix = ((phase + index) % 2 != 0) ? 2 : 5;
+        int radix = ((Phase + index) % 2 != 0) ? 2 : five_factor;
         reversed = (reversed * radix) + (rank % radix);
         rank /= radix;
     }
     return reversed;
 }
 static constexpr auto side_four_inverse() {
-    std::array<u32, 5000> table{};
-    std::array<int, 100> west{}, south{};
-    for (int rank = 0; rank < 100; ++rank) {
-        west[std::size_t(rank)] = reverse_rank_four(rank, 0);
-        south[std::size_t(rank)] = reverse_rank_four(rank, 1);
+    std::array<u32, half_chart> table{};
+    std::array<int, pair_ranks> west{};
+    std::array<int, pair_ranks> south{};
+    for (int rank = 0; rank < pair_ranks; ++rank) {
+        west[std::size_t(rank)] = reverse_rank_four<0>(rank);
+        south[std::size_t(rank)] = reverse_rank_four<1>(rank);
     }
-    for (int index = 0; index < 5000; ++index) {
+    for (int index = 0; index < half_chart; ++index) {
         const auto packed = SIDE_FOUR_DOUBLE[std::size_t(index)];
-        int target = west[packed & RANK_MASK] + (100 * south[packed >> 16U]);
-        int east = west[std::size_t(index % 100)],
-            north = south[std::size_t(index / 100)];
-        if (target >= 5000) {
-            target = 9999 - target;
-            east = 99 - east;
-            north = 99 - north;
+        int target = west[packed & RANK_MASK] +
+                     (pair_ranks * south[packed >> rank_shift]);
+        int east = west[std::size_t(index % pair_ranks)];
+        int north = south[std::size_t(index / pair_ranks)];
+        if (target >= half_chart) {
+            target = (chart_ranks - 1) - target;
+            east = (pair_ranks - 1) - east;
+            north = (pair_ranks - 1) - north;
         }
-        table[std::size_t(target)] = u32(east) | (u32(north) << 16U);
+        table[std::size_t(target)] = u32(east) | (u32(north) << rank_shift);
     }
     return table;
 }
 static constexpr auto SIDE_FOUR_FIVE = side_four_inverse();
 
-static int complement_rank(int rank, int total, u32 mask) {
+struct RankedPort {
+    int rank;
+    int total;
+};
+static int complement_rank(RankedPort port, u32 mask) {
+    const auto [rank, total] = port;
     const auto direct = static_cast<u32>(rank);
     const auto reflected = static_cast<u32>(total - 1 - rank);
     return static_cast<int>(direct ^ ((direct ^ reflected) & mask));
@@ -205,15 +266,15 @@ struct Table {
     int W[2]{}, S[2]{}, E[2]{}, north_rank[2]{}, rad[2][2][MAX_SIDE]{};
     int tot = 0;
     std::span<const u32> tab;
-    Table(int side, int multiplier)
-        : side_length(side), multiplier_value(multiplier),
-          base(10 / multiplier) {
+    explicit Table(SquareShape shape)
+        : side_length(shape.side), multiplier_value(shape.multiplier), base(0) {
         if (side_length < 1 || side_length > MAX_SIDE) {
             throw std::runtime_error("tile side must be 1..7");
         }
-        if (multiplier_value != 2 && multiplier_value != 5) {
+        if (multiplier_value != 2 && multiplier_value != five_factor) {
             throw std::runtime_error("invalid multiplier");
         }
+        base = decimal_radix / multiplier_value;
         for (int phase_value = 0; phase_value < 2; phase_value++) {
             W[phase_value] = S[phase_value] = E[phase_value] =
                 north_rank[phase_value] = 1;
@@ -224,7 +285,7 @@ struct Table {
                         ? multiplier_value
                         : base;
                 rad[phase_value][1][column_value] =
-                    10 / rad[phase_value][0][column_value];
+                    decimal_radix / rad[phase_value][0][column_value];
                 W[phase_value] *= rad[phase_value][0][column_value];
                 S[phase_value] *= rad[phase_value][1][column_value];
             }
@@ -284,20 +345,21 @@ struct Table {
         return code_value;
     }
     static u32 code(int east_output, int north_output) {
-        return u32(east_output) | (u32(north_output) << 16U);
+        return u32(east_output) | (u32(north_output) << rank_shift);
     }
-    std::pair<int, int> eval(int phase_value, int west, int south) const {
+    std::pair<int, int> eval(int phase_value, BoundaryRanks inputs) const {
+        auto [west, south] = inputs;
         if (phase_value != 0) {
             std::swap(west, south);
         }
         int column_value = west + (W[0] * south);
         const u32 mask = 0U - static_cast<u32>(column_value >= tot / 2);
         const u32 digit_value =
-            tab[std::size_t(complement_rank(column_value, tot, mask))];
+            tab[std::size_t(complement_rank({column_value, tot}, mask))];
         const int first_value = complement_rank(
-            static_cast<int>(digit_value & RANK_MASK), E[0], mask);
-        const int north = complement_rank(static_cast<int>(digit_value >> 16U),
-                                          north_rank[0], mask);
+            {static_cast<int>(digit_value & RANK_MASK), E[0]}, mask);
+        const int north = complement_rank(
+            {static_cast<int>(digit_value >> rank_shift), north_rank[0]}, mask);
         return (phase_value != 0) ? std::make_pair(north, first_value)
                                   : std::make_pair(first_value, north);
     }
@@ -310,7 +372,12 @@ struct Table {
 // and two 2x3 leaves. No table for a side-five-or-larger tile is allocated.
 template <int Width, int Height, int Chart>
 static u32 packed_rectangle(int west, int south) {
-    using namespace spatial;
+    using spatial::leaf_atlas;
+    using spatial::leaf_side;
+    using spatial::LeafAtlas;
+    using spatial::multiplier;
+    using spatial::offsets;
+    using spatial::rank_count;
     if constexpr (Width <= leaf_side && Height <= leaf_side) {
         constexpr auto index =
             offsets[LeafAtlas::atlas_index(Width, Height, Chart)];
@@ -325,13 +392,16 @@ static u32 packed_rectangle(int west, int south) {
         if constexpr (phase != 0) {
             std::swap(west, south);
         }
-        const int rank = west + (100 * south);
-        const bool reflected = rank >= 5000;
-        const u32 value = table[std::size_t(reflected ? 9999 - rank : rank)];
-        const int east_value = int(value & RANK_MASK),
-                  tick_count = int(value >> 16U);
-        const int first_value = reflected ? 99 - east_value : east_value,
-                  second_value = reflected ? 99 - tick_count : tick_count;
+        const int rank = west + (pair_ranks * south);
+        const bool reflected = rank >= half_chart;
+        const u32 value =
+            table[std::size_t(reflected ? (chart_ranks - 1) - rank : rank)];
+        const int east_value = int(value & RANK_MASK);
+        const int tick_count = int(value >> rank_shift);
+        const int first_value =
+            reflected ? (pair_ranks - 1) - east_value : east_value;
+        const int second_value =
+            reflected ? (pair_ranks - 1) - tick_count : tick_count;
         return phase != 0 ? Table::code(second_value, first_value)
                           : Table::code(first_value, second_value);
     } else if constexpr (Width == 4 && Height < 4) {
@@ -343,23 +413,24 @@ static u32 packed_rectangle(int west, int south) {
         constexpr int north_ranks =
             rank_count(Chart, spatial::north, 2, Height - 1);
         return Table::code(int(second_value & RANK_MASK),
-                           int(first_value >> 16U) +
-                               (north_ranks * int(second_value >> 16U)));
+                           int(first_value >> rank_shift) +
+                               (north_ranks * int(second_value >> rank_shift)));
     } else if constexpr (Height == 4 && Width < 4) {
         constexpr int ranks = rank_count(Chart, spatial::west, 2);
         const auto first_value =
             packed_rectangle<Width, 2, Chart>(west % ranks, south);
         const auto second_value = packed_rectangle<Width, 2, Chart>(
-            west / ranks, int(first_value >> 16U));
+            west / ranks, int(first_value >> rank_shift));
         constexpr int east_ranks =
             rank_count(Chart, spatial::east, 2, Width - 1);
         return Table::code(int(first_value & RANK_MASK) +
                                (east_ranks * int(second_value & RANK_MASK)),
-                           int(second_value >> 16U));
+                           int(second_value >> rank_shift));
     } else {
-        static_assert(Width == Height && Width >= 5 && Width <= 7);
-        constexpr int low = Width / 2, high = Width - low,
-                      shifted = spatial::flip_phase(Chart, low);
+        static_assert(Width == Height && Width > 4 && Width <= MAX_SIDE);
+        constexpr int low = Width / 2;
+        constexpr int high = Width - low;
+        constexpr int shifted = spatial::flip_phase(Chart, low);
         constexpr int west_value = rank_count(Chart, spatial::west, low);
         constexpr int south_value = rank_count(Chart, spatial::south, low);
         const auto first_value = packed_rectangle<low, low, Chart>(
@@ -367,22 +438,23 @@ static u32 packed_rectangle(int west, int south) {
         const auto second_value = packed_rectangle<high, low, shifted>(
             int(first_value & RANK_MASK), south / south_value);
         const auto third_value = packed_rectangle<low, high, shifted>(
-            west / west_value, int(first_value >> 16U));
+            west / west_value, int(first_value >> rank_shift));
         const auto digit_value = packed_rectangle<high, high, Chart>(
-            int(third_value & RANK_MASK), int(second_value >> 16U));
+            int(third_value & RANK_MASK), int(second_value >> rank_shift));
         constexpr int east_value =
             rank_count(Chart, spatial::east, low, Width - 1);
         constexpr int tick_count =
             rank_count(Chart, spatial::north, low, Height - 1);
         return Table::code(int(second_value & RANK_MASK) +
                                (east_value * int(digit_value & RANK_MASK)),
-                           int(third_value >> 16U) +
-                               (tick_count * int(digit_value >> 16U)));
+                           int(third_value >> rank_shift) +
+                               (tick_count * int(digit_value >> rank_shift)));
     }
 }
 
 template <int Side>
-static u32 packed_square_chart(int chart, int west, int south) {
+static u32 packed_square_chart(int chart, BoundaryRanks inputs) {
+    const auto [west, south] = inputs;
     switch (chart) {
     case 0:
         return packed_rectangle<Side, Side, 0>(west, south);
@@ -396,9 +468,10 @@ static u32 packed_square_chart(int chart, int west, int south) {
 }
 // The four frontier arrays represent adjacent diagonal tile boundaries.
 [[maybe_unused]] static void full_wave(const Table &tile_value, int phase_value,
-                                       int lo, int hi, const int *west,
+                                       WaveRange range, const int *west,
                                        const int *south, int *east,
                                        int *north) {
+    const auto [lo, hi] = range;
     int offset_value = lo;
 #ifdef __ARM_NEON
     // Transposition exchanges both inputs and both outputs. Each stored rank
@@ -432,8 +505,8 @@ static u32 packed_square_chart(int chart, int west, int south) {
     }
 #endif
     for (; offset_value <= hi; offset_value++) {
-        auto first_value = tile_value.eval(phase_value, west[offset_value],
-                                           south[offset_value]);
+        auto first_value = tile_value.eval(
+            phase_value, {west[offset_value], south[offset_value]});
         east[offset_value] = first_value.first;
         north[offset_value] = first_value.second;
     }
@@ -467,7 +540,8 @@ class DiagonalMacros {
         return cycle.value();
     }
 
-    std::size_t phase(std::size_t region_value, I tick, I column) const {
+    std::size_t phase(std::size_t region_value, JointPoint location) const {
+        const auto [tick, column] = location;
         const auto &reg = plan_.regions[region_value];
         const auto phase_value =
             I(graph_for(region_value).states.front().word.size());
@@ -481,15 +555,16 @@ class DiagonalMacros {
     // carry streams. At an odd tick the first sheet consumes the right
     // carry of the preceding even-tick mark in the reversed Laurent chart.
     template <int M>
-    int digit(std::size_t region_value, I tick, I column) const {
+    int digit(std::size_t region_value, JointPoint location) const {
+        const auto [tick, column] = location;
         const auto &graph = graph_for(region_value);
         const auto even = tick - phase_at(tick);
         const auto mark = graph.template joint<M>(
-            std::size_t(even / 2), phase(region_value, even, column));
+            std::size_t(even / 2), phase(region_value, {even, column}));
         if (tick == even) {
             return mark.digit;
         }
-        return (M * (mark.digit % (10 / M))) + (mark.right % M);
+        return (M * (mark.digit % (decimal_radix / M))) + (mark.right % M);
     }
     struct Ranges {
         std::array<Range, dense::cartier_detail::max_regions> items{};
@@ -526,13 +601,14 @@ class DiagonalMacros {
               I column, Stats &st) {
         const auto &reg = plan_.regions[region_value];
         const auto &graph = graph_for(region_value);
-        const auto phase_value = graph.states.front().word.size(),
-                   third_value = graph.states.size();
+        const auto phase_value = graph.states.front().word.size();
+        const auto third_value = graph.states.size();
         const auto pairs = std::size_t(tick / 2);
         const auto offset_value = pairs % third_value;
         const auto &state = graph.states[offset_value];
         const auto point =
-            (phase(region_value, tick - phase_at(tick), column) + state.phase +
+            (phase(region_value, {tick - phase_at(tick), column}) +
+             state.phase +
              (((pairs / third_value) % phase_value) * graph.delta)) %
             phase_value;
         auto &response =
@@ -545,11 +621,12 @@ class DiagonalMacros {
             ++st.macro_hit_words;
             return response;
         }
-        int ea[MAX_SIDE]{}, no[MAX_SIDE]{};
+        int ea[MAX_SIDE]{};
+        int no[MAX_SIDE]{};
         auto read = [&](I at, I position_value) {
             return multiplier_ == 2
-                       ? digit<2>(region_value, at, position_value)
-                       : digit<5>(region_value, at, position_value);
+                       ? digit<2>(region_value, {at, position_value})
+                       : digit<five_factor>(region_value, {at, position_value});
         };
         for (int index_value = 0; index_value < side_; ++index_value) {
             const I time = tick + side_ - 1 + index_value;
@@ -573,12 +650,14 @@ class DiagonalMacros {
     }
 
   public:
-    DiagonalMacros(Plan plan, I width, int multiplier_value, int side,
-                   I tick_count, Stats &st)
-        : plan_(std::move(plan)), width_(width), multiplier_(multiplier_value),
-          side_(side) {
+    DiagonalMacros(Plan plan, MacroShape shape, Stats &st)
+        : plan_(std::move(plan)), width_(shape.width),
+          multiplier_(shape.multiplier), side_(shape.side) {
+        const auto width = shape.width;
+        const auto tick_count = shape.ticks;
         faces_.resize(plan_.graphs.size());
-        st.macro_bytes = 262144 + (8 * std::uint64_t(width));
+        st.macro_bytes =
+            macro_base_bytes + (macro_column_bytes * std::uint64_t(width));
         for (std::size_t index_value = 0; index_value < plan_.graphs.size();
              ++index_value) {
             const auto &gate_value = plan_.graphs[index_value];
@@ -599,7 +678,8 @@ class DiagonalMacros {
         // The existing Cartier plan is ordered in the reverse chart.
         st.cartier_regions = plan_.regions.size();
     }
-    bool live(I z0, I tick_count, int offset_value) const {
+    bool live(WaveTimes times, int offset_value) const {
+        const auto [z0, tick_count] = times;
         if (z0 <= 0 || z0 > tick_count) {
             return false;
         }
@@ -624,8 +704,9 @@ class DiagonalMacros {
                  ++position_value) {
                 const int digit_value =
                     multiplier_ == 2
-                        ? digit<2>(region_value, tick_count, position_value)
-                        : digit<5>(region_value, tick_count, position_value);
+                        ? digit<2>(region_value, {tick_count, position_value})
+                        : digit<five_factor>(region_value,
+                                             {tick_count, position_value});
                 out[std::size_t(position_value)] = char('0' + digit_value);
             }
             for (I position_value = first + phase_value;
@@ -643,8 +724,10 @@ class DiagonalMacros {
     // a nonadmitted tile of the next diagonal are emitted. Interior ranks
     // are deliberately not materialized, and cannot be read by a leaf.
     template <class Leaf>
-    void wave(const Table &tile_value, I z0, I tick_count, int first_value,
-              int third_value, int *east, int *north, Stats &st, Leaf leaf) {
+    void wave(const Table &tile_value, WaveTimes times, WaveRange range,
+              int *east, int *north, Stats &st, Leaf leaf) {
+        const auto [z0, tick_count] = times;
+        const auto [first_value, third_value] = range;
         auto current = ranges(z0, tick_count);
         auto next = ranges(z0 + side_, tick_count);
         std::reverse(current.begin(), current.end());
@@ -659,7 +742,8 @@ class DiagonalMacros {
                 // On the output diagonal, gates after n are zero. They
                 // occupy the high mixed-radix digits of each face rank.
                 const auto parity = phase_at(z0 + side_ - 1);
-                int east_value = 1, code_value = 1;
+                int east_value = 1;
+                int code_value = 1;
                 for (int index_value = 0; index_value < live; ++index_value) {
                     east_value *= tile_value.rad[parity][1][index_value];
                     code_value *= tile_value.rad[parity][0][index_value];

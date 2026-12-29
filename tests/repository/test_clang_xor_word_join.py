@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from devtools.clang_carry_compiler import select_xor_query_namespace
 from devtools.verification import clang_xor_word_join as join
 from devtools.verification.clang_xor_word_ast import elaborate_octal_one_row
 from tests.support.native_cpp import clang_ast, require_clangxx, xor_entry_capture
@@ -60,7 +61,7 @@ def test_xor_binding_join_rejects_tampering(
             "ARCHFLAGS",
         )
     }
-    _, entry = xor_entry_capture(root, _QUERY)
+    raw_query, entry = xor_entry_capture(root, _QUERY)
     record: dict[str, Any] = {
         "schema": 1,
         "invocation_nonce": "nonce",
@@ -85,14 +86,7 @@ def test_xor_binding_join_rejects_tampering(
         "xor_one_row_ast": tree,
         "xor_caller_ast": clang_ast("octal_word", source=_HEADER, cwd=root),
         "xor_entry_ast": entry,
-        "xor_seam_ast": {
-            "issue": clang_ast(
-                "xor_rational_query::issue_source", source=_QUERY, cwd=root
-            ),
-            "band": clang_ast(
-                "xor_rational_query::Source::band", source=_QUERY, cwd=root
-            ),
-        },
+        "xor_seam_ast": select_xor_query_namespace(raw_query)[1],
         "object": str(obj),
         "object_sha256": _sha(obj.read_bytes()),
         "dependencies": [
@@ -177,9 +171,13 @@ def test_xor_binding_join_rejects_tampering(
     del missing_seam["xor_seam_ast"]
     with pytest.raises(ValueError, match="seam typed AST"):
         verify(missing_seam, [link])
+    different_capture = copy.deepcopy(record)
+    different_capture["xor_seam_ast"]["query_type"]["id"] = "different"
+    with pytest.raises(ValueError, match="different captures"):
+        verify(different_capture, [link])
     modified_seam = copy.deepcopy(record)
     body = modified_seam["xor_seam_ast"]["issue"]["inner"][-1]["inner"]
-    body[12]["inner"][2]["inner"][4]["inner"][0]["opcode"] = "=="
+    body[13]["inner"][2]["inner"][5]["inner"][0]["opcode"] = "=="
     with pytest.raises(ValueError, match="comparison"):
         verify(modified_seam, [link])
     modified = copy.deepcopy(record)

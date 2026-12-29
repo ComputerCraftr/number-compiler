@@ -29,9 +29,19 @@
 #endif
 
 namespace reflected_multiply::dense {
+constexpr int kDenseWordBits = 64;
+constexpr int kDenseLastBit = 63;
+constexpr int kDenseQuinary = 5;
+constexpr int kDenseTrainMinimum = 512;
+constexpr int kDenseDecimalRadix = 10;
+constexpr int kDenseReadySentinel = 1000;
+constexpr int kDenseTrainGuard = 14;
+constexpr int kDenseResidueOffset = 15;
+constexpr int kDensePeriodLimit = 12;
+constexpr unsigned kDenseNibbleMask = 15U;
 
 using Word = std::uint64_t;
-using Planes = std::array<Word, 5>;
+using Planes = std::array<Word, kDenseQuinary>;
 
 struct State {
     Planes r{}, c{}, s{}, t{};
@@ -86,13 +96,19 @@ inline Word prefix_parity(Word value, bool use_pmull) {
     value ^= (value << 2U) & UINT64_C(0xcccccccccccccccc);
     const Word totals = (value >> 3U) & low;
     const Word preceding = ((totals * low) & low) << 4U;
-    return value ^ (preceding * 15U);
+    return value ^ (preceding * kDenseNibbleMask);
 }
 
 // At each temporal position, y = b XOR (a AND inlet). The XOR prefix
 // removes invert transitions, leaving a kill/generate/propagate carry scan.
-inline Word carry_scan(Word selector, Word base_bits, int initial,
-                       bool use_pmull) {
+struct CarryInput {
+    Word selector;
+    Word base_bits;
+    int initial;
+    bool use_pmull;
+};
+inline Word carry_scan(CarryInput input) {
+    const auto &[selector, base_bits, initial, use_pmull] = input;
     const Word parity = prefix_parity(selector & base_bits, use_pmull) << 1U;
     const Word generate = (~selector) & (base_bits ^ parity);
     const Word propagate = selector | generate;
@@ -118,8 +134,15 @@ inline Planes double_mod_five(const Planes &value, Word carry) {
     };
 }
 
-template <int Multiplier>
-int digitplanes(State &state, int inlet, int count, bool emit, bool use_pmull) {
+struct DigitInput {
+    State &state;
+    int inlet;
+    int count;
+    bool emit;
+    bool use_pmull;
+};
+template <int Multiplier> int digitplanes(DigitInput input) {
+    auto &[state, inlet, count, emit, use_pmull] = input;
     const auto last_lane = static_cast<unsigned>(count - 1);
     if constexpr (Multiplier == 2) {
         const Word first_carry = state.c[1];
@@ -131,11 +154,11 @@ int digitplanes(State &state, int inlet, int count, bool emit, bool use_pmull) {
         const Word delta = b0 ^ b1;
         const Word beta = b0 ^ (a0 & delta);
         const Word mask =
-            carry_scan((a0 ^ a1) & delta, beta, inlet / 5, use_pmull);
+            carry_scan({(a0 ^ a1) & delta, beta, inlet / 5, use_pmull});
         const Word q2 = a0 ^ ((a0 ^ a1) & mask);
         const Planes middle_planes = double_mod_five(state.s, q2);
         int result = static_cast<int>((second_carry >> last_lane) & 1U);
-        for (int digit_index = 1; digit_index < 5; ++digit_index) {
+        for (int digit_index = 1; digit_index < kDenseQuinary; ++digit_index) {
             if (((middle_planes[static_cast<std::size_t>(digit_index)] >>
                   last_lane) &
                  1U) != 0) {
@@ -146,9 +169,10 @@ int digitplanes(State &state, int inlet, int count, bool emit, bool use_pmull) {
             return result;
         }
         Planes next_first = double_mod_five(middle_planes, second_carry);
-        for (int digit_index = 0; digit_index < 5; ++digit_index) {
+        for (int digit_index = 0; digit_index < kDenseQuinary; ++digit_index) {
             auto &plane = next_first[static_cast<std::size_t>(digit_index)];
-            plane = (plane << 1U) | static_cast<Word>(inlet % 5 == digit_index);
+            plane = (plane << 1U) |
+                    static_cast<Word>(inlet % kDenseQuinary == digit_index);
         }
         const Word cc = state.r[3] | state.r[4] | (state.r[2] & mask);
         const Word tt = state.s[3] | state.s[4] | (state.s[2] & q2);
@@ -165,10 +189,12 @@ int digitplanes(State &state, int inlet, int count, bool emit, bool use_pmull) {
         const Word z0 =
             state.c[2] ^ state.c[3] ^ (state.r[1] & d0) ^ state.s[1];
         const Word beta = (state.t[2] | state.t[3]) ^ (z0 & d1);
-        const Word mask = carry_scan(d0 & d1, beta, (inlet / 2) % 2, use_pmull);
+        const Word mask =
+            carry_scan({d0 & d1, beta, (inlet / 2) % 2, use_pmull});
         const Word carry_digit = z0 ^ (mask & d0);
-        int result = static_cast<int>((carry_digit >> last_lane) & 1U) * 5;
-        for (int digit_index = 1; digit_index < 5; ++digit_index) {
+        int result =
+            static_cast<int>((carry_digit >> last_lane) & 1U) * kDenseQuinary;
+        for (int digit_index = 1; digit_index < kDenseQuinary; ++digit_index) {
             if (((state.t[static_cast<std::size_t>(digit_index)] >> last_lane) &
                  1U) != 0) {
                 result += digit_index;
@@ -178,7 +204,7 @@ int digitplanes(State &state, int inlet, int count, bool emit, bool use_pmull) {
             return result;
         }
         Planes high_planes = quotient_five(carry_digit, state.t);
-        for (int digit_index = 0; digit_index < 5; ++digit_index) {
+        for (int digit_index = 0; digit_index < kDenseQuinary; ++digit_index) {
             auto &plane = high_planes[static_cast<std::size_t>(digit_index)];
             plane = (plane << 1U) | static_cast<Word>(inlet / 2 == digit_index);
         }
@@ -225,7 +251,7 @@ inline State uniform_planes(const std::array<int, 4> &state) {
 }
 
 inline void fill_unreached(State &target, const State &uniform, Word reached) {
-    for (std::size_t index = 0; index < 5; ++index) {
+    for (std::size_t index = 0; index < kDenseQuinary; ++index) {
         target.r[index] =
             (target.r[index] & reached) | (uniform.r[index] & ~reached);
         target.c[index] =
@@ -247,11 +273,11 @@ template <int Multiplier> class PeriodicFront {
                         : std::array<int, 5>{9, 6, 7, 0, 2};
 
     static constexpr auto symbols = [] {
-        std::array<std::array<int, 4>, 5> ports{};
+        std::array<std::array<int, 4>, kDenseQuinary> ports{};
         for (std::size_t phase = 0; phase < motif.size(); ++phase) {
             for (std::size_t offset = 1; offset < motif.size(); ++offset) {
-                advance_uniform<Multiplier>(ports[phase],
-                                            motif[(phase + offset) % 5]);
+                advance_uniform<Multiplier>(
+                    ports[phase], motif[(phase + offset) % kDenseQuinary]);
             }
         }
         return ports;
@@ -271,11 +297,11 @@ template <int Multiplier> class PeriodicFront {
     }());
 
     static constexpr auto windows = [] {
-        std::array<State, 5> packed{};
+        std::array<State, kDenseQuinary> packed{};
         for (std::size_t phase = 0; phase < motif.size(); ++phase) {
             auto &word = packed[phase];
-            for (std::size_t lane = 0; lane < 64; ++lane) {
-                const auto &port = symbols[(phase + lane) % 5];
+            for (std::size_t lane = 0; lane < kDenseWordBits; ++lane) {
+                const auto &port = symbols[(phase + lane) % kDenseQuinary];
                 const Word bit = Word{1} << lane;
                 word.r[static_cast<std::size_t>(port[0])] |= bit;
                 word.c[static_cast<std::size_t>(port[1])] |= bit;
@@ -289,7 +315,7 @@ template <int Multiplier> class PeriodicFront {
     const std::size_t blocks_;
 
     static const State &window(std::size_t phase, std::size_t chunk) {
-        return windows[(phase + (4 * (chunk % 5))) % 5];
+        return windows[(phase + (4 * (chunk % kDenseQuinary))) % kDenseQuinary];
     }
 
   public:
@@ -298,7 +324,7 @@ template <int Multiplier> class PeriodicFront {
 
     bool matches_phase(const std::vector<State> &current,
                        std::size_t phase) const {
-        if (current.size() != (blocks_ + 63) / 64) {
+        if (current.size() != (blocks_ + kDenseLastBit) / kDenseWordBits) {
             return false;
         }
         for (std::size_t chunk = 0; chunk < current.size(); ++chunk) {
@@ -307,7 +333,8 @@ template <int Multiplier> class PeriodicFront {
             const Word mask = bitplane_word::ones(static_cast<unsigned>(count));
             const auto &expected = window(phase, chunk);
             const auto &actual = current[chunk];
-            for (std::size_t plane_index = 0; plane_index < 5; ++plane_index) {
+            for (std::size_t plane_index = 0; plane_index < kDenseQuinary;
+                 ++plane_index) {
                 if (((actual.r[plane_index] ^ expected.r[plane_index]) &
                      mask) != 0 ||
                     ((actual.c[plane_index] ^ expected.c[plane_index]) &
@@ -336,8 +363,8 @@ template <int Multiplier> class PeriodicFront {
     static constexpr int gate4(int cell0, int cell1, int cell2, int cell3,
                                int cell4) {
         constexpr auto pair = [](int left, int digit, int right) {
-            return relative_cell(Multiplier, 10 / Multiplier, left, digit,
-                                 right);
+            return relative_cell(Multiplier, kDenseDecimalRadix / Multiplier,
+                                 left, digit, right);
         };
         return pair(pair(cell4, cell3, cell2), pair(cell3, cell2, cell1),
                     pair(cell2, cell1, cell0));
@@ -345,7 +372,7 @@ template <int Multiplier> class PeriodicFront {
 
     static constexpr int port(int digit) {
         if constexpr (Multiplier == 2) {
-            return digit / 5;
+            return digit / kDenseQuinary;
         } else {
             return (digit / 2) % 2;
         }
@@ -355,7 +382,7 @@ template <int Multiplier> class PeriodicFront {
         Multiplier == 2 ? std::array<int, 5>{0, 0, 1, 0, 0}
                         : std::array<int, 5>{2, 0, 1, 0, 0};
 
-    using ReadyRow = std::array<int, 12>;
+    using ReadyRow = std::array<int, kDensePeriodLimit>;
     static constexpr std::array train_table{
         Multiplier == 2 ? ReadyRow{2, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17, 19}
                         : ReadyRow{1, 2, 3, 4, 6, 7, 9, 10, 12, 13, 15, 16},
@@ -375,8 +402,8 @@ template <int Multiplier> class PeriodicFront {
         }
         const auto offset = index - base;
         return static_cast<std::size_t>(
-                   train_table[phase][base + (offset % 10)]) +
-               (15 * (offset / 10));
+                   train_table[phase][base + (offset % kDenseDecimalRadix)]) +
+               (kDenseResidueOffset * (offset / kDenseDecimalRadix));
     }
 
     static constexpr int train_value(int column, int tick) {
@@ -384,40 +411,53 @@ template <int Multiplier> class PeriodicFront {
         return motif[static_cast<std::size_t>(phase)];
     }
 
+    struct TrainInput {
+        int phase;
+        int column_offset;
+        const std::array<int, 4> &state;
+    };
+    static constexpr std::optional<int> train_ready(TrainInput input) {
+        const auto &[phase, column_offset, state] = input;
+        const int earliest = std::max({state[0], state[1], state[2], state[3]});
+        int best = kDenseReadySentinel;
+        for (int tick = earliest; tick < earliest + kDenseQuinary; ++tick) {
+            const int column = phase + column_offset;
+            const int digit_minus4 = train_value(column - 4, tick);
+            const int digit_minus3 = train_value(column - 3, tick);
+            const int digit_minus2 = train_value(column - 2, tick);
+            const int digit_minus1 = train_value(column - 1, tick);
+            const int lo = gate4(digit_minus4, digit_minus3, digit_minus2,
+                                 digit_minus1, 0);
+            const int hi = gate4(digit_minus4, digit_minus3, digit_minus2,
+                                 digit_minus1, Multiplier == 2 ? 5 : 2);
+            for (int inlet = 0; inlet < kDenseDecimalRadix; ++inlet) {
+                if (gate4(digit_minus4, digit_minus3, digit_minus2,
+                          digit_minus1,
+                          inlet) != (port(inlet) == 0 ? lo : hi)) {
+                    return std::nullopt;
+                }
+            }
+            if (lo == hi) {
+                best = std::min(best, tick + 1);
+            } else if (port(lo) == port(hi)) {
+                best = std::min(best, tick + 2);
+            }
+        }
+        return best;
+    }
     static constexpr bool check_train() {
-        for (int phase = 0; phase < 5; ++phase) {
+        for (int phase = 0; phase < kDenseQuinary; ++phase) {
             std::array<int, 4> state{};
             for (int column_offset = 0;
                  column_offset <
-                 train_base[static_cast<std::size_t>(phase)] + 14;
+                 train_base[static_cast<std::size_t>(phase)] + kDenseTrainGuard;
                  ++column_offset) {
-                const int earliest =
-                    std::max({state[0], state[1], state[2], state[3]});
-                int best = 1000;
-                for (int tick = earliest; tick < earliest + 5; ++tick) {
-                    const int column = phase + column_offset;
-                    const int digit_minus4 = train_value(column - 4, tick),
-                              digit_minus3 = train_value(column - 3, tick);
-                    const int digit_minus2 = train_value(column - 2, tick),
-                              digit_minus1 = train_value(column - 1, tick);
-                    const int lo = gate4(digit_minus4, digit_minus3,
-                                         digit_minus2, digit_minus1, 0),
-                              hi = gate4(digit_minus4, digit_minus3,
-                                         digit_minus2, digit_minus1,
-                                         Multiplier == 2 ? 5 : 2);
-                    for (int inlet = 0; inlet < 10; ++inlet) {
-                        if (gate4(digit_minus4, digit_minus3, digit_minus2,
-                                  digit_minus1,
-                                  inlet) != (port(inlet) == 0 ? lo : hi)) {
-                            return false;
-                        }
-                    }
-                    if (lo == hi) {
-                        best = std::min(best, tick + 1);
-                    } else if (port(lo) == port(hi)) {
-                        best = std::min(best, tick + 2);
-                    }
+                const auto candidate =
+                    train_ready({phase, column_offset, state});
+                if (!candidate) {
+                    return false;
                 }
+                const int best = *candidate;
                 if (best != static_cast<int>(ready(
                                 static_cast<std::size_t>(phase),
                                 static_cast<std::size_t>(column_offset)))) {
@@ -439,49 +479,101 @@ template <int Multiplier> class PeriodicFront {
         }
         return -1;
     }
-    static int input(std::size_t phase) { return motif[phase % 5]; }
-    int output(std::size_t phase) const { return motif[(phase + blocks_) % 5]; }
+    static int input(std::size_t phase) { return motif[phase % kDenseQuinary]; }
+    int output(std::size_t phase) const {
+        return motif[(phase + blocks_) % kDenseQuinary];
+    }
 };
 
-template <int Multiplier>
-std::vector<std::uint8_t> four_tick_wave_numeric(
-    const std::string &seed, std::size_t ticks, std::uint64_t &updates,
-    std::uint64_t &front_columns, std::uint64_t &front_probes,
-    std::uint64_t &train_columns, std::uint64_t &train_words_skipped,
-    std::uint64_t &train_ready_lookups, std::uint64_t &front_table_bytes,
-    double &setup_ms, bool enable_front) {
-    const std::size_t blocks = ticks / 4;
-    const std::size_t width = seed.size() + (4 * blocks);
-    std::vector<std::uint8_t> output(width, 0);
-    if (blocks == 0) {
-        std::transform(
-            seed.rbegin(), seed.rend(), output.begin(),
-            [](char digit) { return static_cast<std::uint8_t>(digit - '0'); });
-        return output;
+struct WaveInput {
+    const std::string &seed;
+    std::size_t ticks;
+    std::uint64_t &updates;
+    std::uint64_t &front_columns;
+    std::uint64_t &front_probes;
+    std::uint64_t &train_columns;
+    std::uint64_t &train_words_skipped;
+    std::uint64_t &train_ready_lookups;
+    std::uint64_t &front_table_bytes;
+    double &setup_ms;
+    bool enable_front;
+};
+template <int Multiplier> struct WaveContext {
+    WaveInput input;
+    std::size_t blocks;
+    std::size_t width;
+    std::vector<std::uint8_t> &output;
+    std::array<int, 4> &uniform;
+    std::vector<State> &states;
+    bool use_pmull;
+    std::optional<PeriodicFront<Multiplier>> &front;
+    std::size_t &column;
+    void run_train(std::size_t &phase, PeriodicFront<Multiplier> &train_front) {
+        const auto &[seed, ticks, updates, front_columns, front_probes,
+                     train_columns, train_words_skipped, train_ready_lookups,
+                     front_table_bytes, setup_ms, enable_front] = input;
+        front_table_bytes += PeriodicFront<Multiplier>::train_table_bytes;
+        const auto origin = column;
+        const auto origin_phase = phase;
+        states.clear();
+        while (column < width) {
+            ++train_ready_lookups;
+            const auto ready =
+                PeriodicFront<Multiplier>::ready(origin_phase, column - origin);
+            const auto cap = std::min(blocks, ready);
+            while (states.size() < (cap + kDenseLastBit) / kDenseWordBits) {
+                states.push_back(PeriodicFront<Multiplier>::phase_word(
+                    phase, states.size()));
+            }
+            train_words_skipped += static_cast<std::uint64_t>(
+                ((blocks + kDenseLastBit) / kDenseWordBits) - states.size());
+            int digit =
+                column < seed.size() ? seed[seed.size() - column - 1] - '0' : 0;
+            for (std::size_t chunk = 0; chunk < states.size(); ++chunk) {
+                const int count = static_cast<int>(
+                    std::min<std::size_t>(64, cap - (64 * chunk)));
+                digit = digitplanes<Multiplier>({
+                    states[chunk],
+                    digit,
+                    count,
+                    column + 1 < width,
+                    use_pmull,
+                });
+                ++updates;
+            }
+            output[column] = static_cast<std::uint8_t>(
+                blocks >= ready ? train_front.output(phase) : digit);
+            if (blocks >= ready) {
+                ++front_columns;
+                ++train_columns;
+            }
+            ++column;
+            phase = (phase + 1) % kDenseQuinary;
+            if (blocks >= ready && cap % kDenseWordBits && column < width) {
+                const Word mask =
+                    bitplane_word::ones(static_cast<unsigned>(cap % 64));
+                fill_unreached(states.back(),
+                               PeriodicFront<Multiplier>::phase_word(
+                                   phase, states.size() - 1),
+                               mask);
+            }
+            if (cap == blocks) {
+                break;
+            }
+        }
     }
-
-    // The physical zero halo is stationary. A source column can reach at
-    // most one new four-tick layer. Every unreached layer sees a constant
-    // inlet, whose exact four-gate response is carried in the uniform state.
-    const auto setup_begin = std::chrono::steady_clock::now();
-    std::array<int, 4> uniform{};
-    std::vector<State> states;
-    states.reserve((blocks + 63) / 64);
-    const bool use_pmull = has_pmull();
-    setup_ms += std::chrono::duration<double, std::milli>(
-                    std::chrono::steady_clock::now() - setup_begin)
-                    .count();
-    std::optional<PeriodicFront<Multiplier>> front;
-    std::size_t column = 0;
-    while (column < width) {
-        // Probe only a promising complete source word and all reached ports.
-        // No periodic inlet is assumed from the source digits alone.
-        if (enable_front && column >= blocks && column + 64 <= seed.size() &&
-            column % 64 == 0) {
+    bool try_front() {
+        const auto &[seed, ticks, updates, front_columns, front_probes,
+                     train_columns, train_words_skipped, train_ready_lookups,
+                     front_table_bytes, setup_ms, enable_front] = input;
+        if (enable_front && column >= blocks &&
+            column + kDenseWordBits <= seed.size() &&
+            column % kDenseWordBits == 0) {
             const int first = seed[seed.size() - column - 1] - '0';
             const int start = PeriodicFront<Multiplier>::phase_of(first);
             bool patterned = start >= 0;
-            for (std::size_t offset = 0; patterned && offset < 64; ++offset) {
+            for (std::size_t offset = 0; patterned && offset < kDenseWordBits;
+                 ++offset) {
                 const int digit =
                     seed[seed.size() - (column + offset) - 1] - '0';
                 const int expected = PeriodicFront<Multiplier>::input(
@@ -506,71 +598,27 @@ std::vector<std::uint8_t> four_tick_wave_numeric(
                             static_cast<std::uint8_t>(front->output(phase));
                         ++front_columns;
                         ++column;
-                        phase = (phase + 1) % 5;
+                        phase = (phase + 1) % kDenseQuinary;
                     } while (column < seed.size() &&
                              seed[seed.size() - column - 1] - '0' ==
                                  PeriodicFront<Multiplier>::input(phase));
                     PeriodicFront<Multiplier>::restore(states, phase);
-                    if (blocks >= 512 && seed.size() - column >= 512) {
-                        front_table_bytes +=
-                            PeriodicFront<Multiplier>::train_table_bytes;
-                        const auto origin = column;
-                        const auto origin_phase = phase;
-                        states.clear();
-                        while (column < width) {
-                            ++train_ready_lookups;
-                            const auto ready = PeriodicFront<Multiplier>::ready(
-                                origin_phase, column - origin);
-                            const auto cap = std::min(blocks, ready);
-                            while (states.size() < (cap + 63) / 64) {
-                                states.push_back(
-                                    PeriodicFront<Multiplier>::phase_word(
-                                        phase, states.size()));
-                            }
-                            train_words_skipped += static_cast<std::uint64_t>(
-                                ((blocks + 63) / 64) - states.size());
-                            int digit =
-                                column < seed.size()
-                                    ? seed[seed.size() - column - 1] - '0'
-                                    : 0;
-                            for (std::size_t chunk = 0; chunk < states.size();
-                                 ++chunk) {
-                                const int count =
-                                    static_cast<int>(std::min<std::size_t>(
-                                        64, cap - (64 * chunk)));
-                                digit = digitplanes<Multiplier>(
-                                    states[chunk], digit, count,
-                                    column + 1 < width, use_pmull);
-                                ++updates;
-                            }
-                            output[column] = static_cast<std::uint8_t>(
-                                blocks >= ready ? front->output(phase) : digit);
-                            if (blocks >= ready) {
-                                ++front_columns;
-                                ++train_columns;
-                            }
-                            ++column;
-                            phase = (phase + 1) % 5;
-                            if (blocks >= ready && cap % 64 && column < width) {
-                                const Word mask = bitplane_word::ones(
-                                    static_cast<unsigned>(cap % 64));
-                                fill_unreached(
-                                    states.back(),
-                                    PeriodicFront<Multiplier>::phase_word(
-                                        phase, states.size() - 1),
-                                    mask);
-                            }
-                            if (cap == blocks) {
-                                break;
-                            }
-                        }
+                    if (blocks >= kDenseTrainMinimum &&
+                        seed.size() - column >= kDenseTrainMinimum) {
+                        run_train(phase, *front);
                     }
-                    continue;
+                    return true;
                 }
             }
         }
+        return false;
+    }
+    void step() {
+        const auto &[seed, ticks, updates, front_columns, front_probes,
+                     train_columns, train_words_skipped, train_ready_lookups,
+                     front_table_bytes, setup_ms, enable_front] = input;
         const std::size_t covered = std::min(blocks, column + 1);
-        if (states.size() < (covered + 63) / 64) {
+        if (states.size() < (covered + kDenseLastBit) / kDenseWordBits) {
             states.push_back(uniform_planes(uniform));
         }
         int value =
@@ -578,20 +626,57 @@ std::vector<std::uint8_t> four_tick_wave_numeric(
         for (std::size_t offset = 0; offset < states.size(); ++offset) {
             const auto count = static_cast<int>(
                 std::min<std::size_t>(64, covered - (64 * offset)));
-            value = digitplanes<Multiplier>(states[offset], value, count,
-                                            column + 1 < width, use_pmull);
+            value = digitplanes<Multiplier>(
+                {states[offset], value, count, column + 1 < width, use_pmull});
             ++updates;
         }
         output[column] = static_cast<std::uint8_t>(value);
         if (blocks >= column + 1 && column + 1 < width) {
             advance_uniform<Multiplier>(uniform, value);
-            if ((covered % 64) != 0) {
+            if ((covered % kDenseWordBits) != 0) {
                 const Word reached =
                     bitplane_word::ones(static_cast<unsigned>(covered % 64));
                 fill_unreached(states.back(), uniform_planes(uniform), reached);
             }
         }
         ++column;
+    }
+};
+template <int Multiplier>
+std::vector<std::uint8_t> four_tick_wave_numeric(WaveInput input) {
+    const auto &[seed, ticks, updates, front_columns, front_probes,
+                 train_columns, train_words_skipped, train_ready_lookups,
+                 front_table_bytes, setup_ms, enable_front] = input;
+    const std::size_t blocks = ticks / 4;
+    const std::size_t width = seed.size() + (4 * blocks);
+    std::vector<std::uint8_t> output(width, 0);
+    if (blocks == 0) {
+        std::transform(
+            seed.rbegin(), seed.rend(), output.begin(),
+            [](char digit) { return static_cast<std::uint8_t>(digit - '0'); });
+        return output;
+    }
+
+    // The physical zero halo is stationary. A source column can reach at
+    // most one new four-tick layer. Every unreached layer sees a constant
+    // inlet, whose exact four-gate response is carried in the uniform state.
+    const auto setup_begin = std::chrono::steady_clock::now();
+    std::array<int, 4> uniform{};
+    std::vector<State> states;
+    states.reserve((blocks + kDenseLastBit) / kDenseWordBits);
+    const bool use_pmull = has_pmull();
+    setup_ms += std::chrono::duration<double, std::milli>(
+                    std::chrono::steady_clock::now() - setup_begin)
+                    .count();
+    std::optional<PeriodicFront<Multiplier>> front;
+    std::size_t column = 0;
+    WaveContext<Multiplier> context{
+        input, blocks, width, output, uniform, states, use_pmull, front, column,
+    };
+    while (column < width) {
+        if (!context.try_front()) {
+            context.step();
+        }
     }
     return output;
 }
@@ -607,10 +692,19 @@ std::string four_tick_wave(const std::string &seed, std::size_t ticks,
                            std::uint64_t &train_ready_lookups,
                            std::uint64_t &front_table_bytes, double &setup_ms,
                            bool enable_front) {
-    const auto digits = four_tick_wave_numeric<Multiplier>(
-        seed, ticks, updates, front_columns, front_probes, train_columns,
-        train_words_skipped, train_ready_lookups, front_table_bytes, setup_ms,
-        enable_front);
+    const auto digits = four_tick_wave_numeric<Multiplier>({
+        seed,
+        ticks,
+        updates,
+        front_columns,
+        front_probes,
+        train_columns,
+        train_words_skipped,
+        train_ready_lookups,
+        front_table_bytes,
+        setup_ms,
+        enable_front,
+    });
     std::string text;
     text.reserve(digits.size());
     for (const auto digit : digits) {

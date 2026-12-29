@@ -8,6 +8,16 @@
 #include <vector>
 
 namespace causal_add::joint {
+constexpr std::uint32_t core_low_sum = 8U;
+constexpr std::uint32_t core_mid_sum = 17U;
+constexpr unsigned clock_1011 = 13U;
+constexpr unsigned clock_1110 = 7U;
+constexpr unsigned clock_0101 = 5U;
+constexpr unsigned clock_1001 = 9U;
+constexpr std::size_t collar_limit = 128;
+constexpr std::size_t core_margin = 8;
+constexpr std::size_t minimum_core = 48;
+constexpr std::size_t minimum_span = minimum_core + (2 * core_margin);
 struct Work {
     std::uint64_t probes = 0;
     std::uint64_t columns = 0;
@@ -21,7 +31,8 @@ struct Work {
 };
 
 constexpr bool admitted(std::uint32_t sum) {
-    return sum == 8U || sum == 17U || sum == 18U;
+    return sum == core_low_sum || sum == core_mid_sum ||
+           sum == phase::maximum_sum;
 }
 
 // One authenticated physical four-tick action over a folded pair field.
@@ -65,19 +76,23 @@ inline void set_center(q19_tile::Field &state, std::size_t index, int center) {
     }
 }
 
+struct CoreBounds {
+    std::size_t size;
+    std::size_t cut;
+    std::size_t inner;
+};
 template <typename State>
-inline bool apply(State &state, int &center, Work &work,
-                  unsigned *completed_clock = nullptr) {
-    constexpr std::size_t collar = 128, margin = 8, minimum = 48;
-    constexpr std::size_t span = minimum + (2 * margin);
+inline bool find_core(const State &state, Work &work, CoreBounds &bounds) {
     const auto size = count(state);
-    if (size < span || read(state, 0) < 9U) {
+    if (size < minimum_span ||
+        read(state, 0) < static_cast<std::uint32_t>(phase::equal_sum)) {
         return false;
     }
-    std::size_t left = 1, right = 1;
+    std::size_t left = 1;
+    std::size_t right = 1;
     for (;;) {
         // A later start has even less room for the protected core.
-        if (left >= collar || left > size - span) {
+        if (left >= collar_limit || left > size - minimum_span) {
             return false;
         }
         ++work.probes;
@@ -90,23 +105,40 @@ inline bool apply(State &state, int &center, Work &work,
             ++right;
             ++work.probes;
         }
-        if (right - left >= span) {
+        if (right - left >= minimum_span) {
             break;
         }
         left = right;
     }
-    if (size - right > collar) {
+    if (size - right > collar_limit) {
         return false;
     }
-    const std::size_t cut = left + margin, inner = right - margin;
-    std::vector<int> outer(cut), low(cut), high(cut);
+    bounds = {size, left + core_margin, right - core_margin};
+    return true;
+}
+struct OuterResult {
+    std::vector<int> values;
+    unsigned clock;
+    unsigned births;
+};
+template <typename State>
+inline OuterResult advance_outer(const State &state, std::size_t cut,
+                                 Work &work) {
+    OuterResult result{std::vector<int>(cut), 0, 0};
+    auto &outer = result.values;
+    std::vector<int> low(cut);
+    std::vector<int> high(cut);
     for (std::size_t index = 0; index < cut; ++index) {
         outer[index] = static_cast<int>(read(state, index));
     }
-    unsigned clock = 0, births = 0;
+    auto &clock = result.clock;
+    auto &births = result.births;
     for (unsigned tick = 0; tick < 4; ++tick) {
         int forward = 0;
-        int backward = tick != 0U ? 1 : static_cast<int>(read(state, cut) > 9U);
+        int backward = tick != 0U ? 1
+                                  : static_cast<int>(read(state, cut) >
+                                                     static_cast<std::uint32_t>(
+                                                         phase::equal_sum));
         for (std::size_t index = 0; index < cut; ++index) {
             low[index] = phase::digit(outer[index], forward);
             forward = phase::carry(outer[index], forward);
@@ -126,20 +158,27 @@ inline bool apply(State &state, int &center, Work &work,
         }
         work.collar_cells += cut;
     }
-    // 13 encodes 1011 in chronological order, 7 encodes 1110.
-    if ((clock == 13U || clock == 7U) && read(state, 0) != 18U) {
-        return false;
-    }
-    if (clock != 13U && clock != 7U && clock != 5U && clock != 3U &&
-        clock != 9U && clock != 1U) {
-        return false;
-    }
-    // Start four pairs inside the protected core. Each physical tick
-    // consumes one pair of that collar, leaving exactly the requested
-    // center interval after four ticks without importing a remote digit.
+    return result;
+}
+struct MiddleInlet {
+    int center;
+    unsigned clock;
+};
+struct MiddleResult {
+    std::vector<int> values;
+    std::vector<int> digits;
+};
+template <typename State>
+inline bool advance_middle(const State &state, CoreBounds bounds,
+                           MiddleInlet inlet, Work &work,
+                           MiddleResult &result) {
+    const auto [center, clock] = inlet;
+    const auto size = bounds.size;
+    const auto inner = bounds.inner;
     const auto kept = size - (inner - 4);
-    std::vector<int> middle((2 * kept) + static_cast<unsigned>(center >= 0));
-    std::vector<int> middle_digits;
+    result.values.resize((2 * kept) + static_cast<unsigned>(center >= 0));
+    auto &middle = result.values;
+    auto &middle_digits = result.digits;
     for (std::size_t index = 0; index < kept; ++index) {
         middle[index] = middle[middle.size() - 1 - index] =
             static_cast<int>(read(state, inner - 4 + index));
@@ -150,16 +189,17 @@ inline bool apply(State &state, int &center, Work &work,
     for (unsigned tick = 0; tick < 4; ++tick) {
         const bool birth = ((clock >> tick) & 1U) != 0U;
         const int boundary = middle.front();
-        if ((tick == 0U && boundary == 9) || (tick != 0U && boundary <= 9)) {
+        if ((tick == 0U && boundary == phase::equal_sum) ||
+            (tick != 0U && boundary <= phase::equal_sum)) {
             return false;
         }
-        int carry = static_cast<int>(boundary > 9);
+        int carry = static_cast<int>(boundary > phase::equal_sum);
         middle_digits.resize(middle.size() - 1);
         for (std::size_t index = 1; index < middle.size(); ++index) {
             middle_digits[index - 1] = phase::digit(middle[index], carry);
             carry = phase::carry(middle[index], carry);
         }
-        if (carry != static_cast<int>(boundary > 9)) {
+        if (carry != static_cast<int>(boundary > phase::equal_sum)) {
             return false;
         }
         work.collar_cells += middle_digits.size();
@@ -172,6 +212,34 @@ inline bool apply(State &state, int &center, Work &work,
                 middle_digits[index] + middle_digits[middle.size() - 1 - index];
         }
     }
+    return true;
+}
+template <typename State>
+inline bool apply(State &state, int &center, Work &work,
+                  unsigned *completed_clock = nullptr) {
+    CoreBounds bounds{};
+    if (!find_core(state, work, bounds)) {
+        return false;
+    }
+    const auto [size, cut, inner] = bounds;
+    auto outer_result = advance_outer(state, cut, work);
+    const auto clock = outer_result.clock;
+    const auto births = outer_result.births;
+    const auto &outer = outer_result.values;
+    if ((clock == clock_1011 || clock == clock_1110) &&
+        read(state, 0) != phase::maximum_sum) {
+        return false;
+    }
+    if (clock != clock_1011 && clock != clock_1110 && clock != clock_0101 &&
+        clock != 3U && clock != clock_1001 && clock != 1U) {
+        return false;
+    }
+    MiddleResult middle_result;
+    if (!advance_middle(state, bounds, {center, clock}, work, middle_result)) {
+        return false;
+    }
+    const auto &middle = middle_result.values;
+    const auto &middle_digits = middle_result.digits;
     const auto next_count = inner + (middle.size() / 2);
     auto next = make_next(state, next_count,
                           (2U * size) + unsigned(center >= 0) + births);
@@ -180,12 +248,13 @@ inline bool apply(State &state, int &center, Work &work,
     }
     unsigned mask = 0;
     for (std::size_t index = cut - births; index < cut; ++index) {
-        mask = (mask << 1U) | static_cast<unsigned>(read(state, index) != 18U);
+        mask = (mask << 1U) |
+               static_cast<unsigned>(read(state, index) != phase::maximum_sum);
     }
     for (std::size_t index = cut; index < inner; ++index) {
-        mask =
-            ((mask << 1U) | static_cast<unsigned>(read(state, index) != 18U)) &
-            ((1U << (births + 1U)) - 1U);
+        mask = ((mask << 1U) | static_cast<unsigned>(read(state, index) !=
+                                                     phase::maximum_sum)) &
+               ((1U << (births + 1U)) - 1U);
         unsigned weighted = (mask & 1U) + ((mask >> 1U) & 1U);
         if (births == 2U) {
             weighted += ((mask >> 1U) & 1U) + ((mask >> 2U) & 1U);
@@ -193,7 +262,8 @@ inline bool apply(State &state, int &center, Work &work,
             weighted += (2U * ((mask >> 1U) & 1U)) +
                         (3U * ((mask >> 2U) & 1U)) + ((mask >> 3U) & 1U);
         }
-        write(next, index, 18U - ((1U << (4U - births)) * weighted));
+        write(next, index,
+              phase::maximum_sum - ((1U << (4U - births)) * weighted));
     }
     for (std::size_t index = 0; index < middle.size() / 2; ++index) {
         write(next, inner + index, static_cast<std::uint32_t>(middle[index]));
@@ -208,9 +278,9 @@ inline bool apply(State &state, int &center, Work &work,
     work.columns += inner - cut;
     ++work.bands;
     work.births += births;
-    if (clock == 13U) {
+    if (clock == clock_1011) {
         ++work.clock_13;
-    } else if (clock == 7U) {
+    } else if (clock == clock_1110) {
         ++work.clock_7;
     } else if (births == 2U) {
         ++work.clock_two_births;

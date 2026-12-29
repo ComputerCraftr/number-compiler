@@ -10,14 +10,17 @@
 #include <span>
 
 namespace causal_add::guarded_clock {
+constexpr std::size_t collar_limit = 8;
 
 // A non-EQ pair fixes the returning carry for every column outside it.
 // After a birth the high digit shifts inward and the outer seam contributes 1.
 inline int four(std::span<const std::uint32_t> half) {
-    std::array<int, 8> sums{}, low{}, high{};
+    std::array<int, collar_limit> sums{};
+    std::array<int, collar_limit> low{};
+    std::array<int, collar_limit> high{};
     auto count = std::min(half.size(), sums.size());
     for (std::size_t index = 0; index < count; ++index) {
-        if (half[index] > 18U) {
+        if (half[index] > phase::maximum_sum) {
             return -1;
         }
         sums[index] = static_cast<int>(half[index]);
@@ -25,14 +28,14 @@ inline int four(std::span<const std::uint32_t> half) {
     unsigned word = 0;
     for (int tick = 0; tick < 4; ++tick) {
         auto end = count;
-        while (end > 0 && sums[end - 1] == 9) {
+        while (end > 0 && sums[end - 1] == phase::equal_sum) {
             --end;
         }
         if (end == 0) {
             return -1;
         }
         const auto reset = end - 1;
-        int carry = static_cast<int>(sums[reset] > 9);
+        int carry = static_cast<int>(sums[reset] > phase::equal_sum);
         for (auto position = reset; position > 0; --position) {
             high[position - 1] = phase::digit(sums[position - 1], carry);
             carry = phase::carry(sums[position - 1], carry);

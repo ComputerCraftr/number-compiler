@@ -185,9 +185,13 @@ static int run_controls() {
                                   pack_ranks(expected.east, expected.north),
                           "endpoint");
                     if (side >= 4) {
-                        check(reflected_multiply::packed_square_response(
-                                  side, chart < 2 ? 2 : 5, chart % 2, west,
-                                  south) == response.response,
+                        check(reflected_multiply::packed_square_response({
+                                  side,
+                                  chart < 2 ? 2 : 5,
+                                  chart % 2,
+                                  west,
+                                  south,
+                              }) == response.response,
                               "packed atlas response");
                     }
                     views += verify(response.summary, digits);
@@ -286,9 +290,13 @@ static int run_controls() {
                                   south) == result.response,
                       "packed refusal");
                 if (width >= 4) {
-                    check(reflected_multiply::packed_square_response(
-                              width, chart < 2 ? 2 : 5, chart % 2, west,
-                              south) == result.response,
+                    check(reflected_multiply::packed_square_response({
+                              width,
+                              chart < 2 ? 2 : 5,
+                              chart % 2,
+                              west,
+                              south,
+                          }) == result.response,
                           "packed large response");
                 }
             }

@@ -7,8 +7,10 @@
 namespace open_period_fixed_binding {
 // Python values are exact integers; conversion rejects negative and overflow.
 inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
-    PyObject *numerator_obj = nullptr, *denominator_obj = nullptr;
-    PyObject *radix_obj = nullptr, *multiplier_obj = nullptr;
+    PyObject *numerator_obj = nullptr;
+    PyObject *denominator_obj = nullptr;
+    PyObject *radix_obj = nullptr;
+    PyObject *multiplier_obj = nullptr;
     if (PyArg_ParseTuple(args, "OOOO:open_period_fixed_point", &numerator_obj,
                          &denominator_obj, &radix_obj, &multiplier_obj) == 0) {
         return nullptr;

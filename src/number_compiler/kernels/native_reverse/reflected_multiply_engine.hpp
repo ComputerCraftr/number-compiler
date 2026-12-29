@@ -21,9 +21,11 @@ struct FiniteEvenHBatch {
     std::string cells;
     std::size_t completed;
 };
-FiniteEvenHBatch finite_even_h_batch(std::string_view source, int radix,
-                                     int multiplier, std::size_t pairs,
-                                     std::size_t max_cells = 32);
+constexpr std::size_t default_finite_h_cells = 32;
+FiniteEvenHBatch
+finite_even_h_batch(std::string_view source, int radix, int multiplier,
+                    std::size_t pairs,
+                    std::size_t max_cells = default_finite_h_cells);
 struct ClippedReflectedResult {
     std::string current, previous;
     unsigned units = 0, previous_units = 0;
@@ -35,8 +37,14 @@ ClippedReflectedResult clipped_reflected(std::string_view packed,
                                          std::size_t offset, int start,
                                          std::uint64_t cap);
 // Packed east and north ranks from authenticated diagonal boundary ports.
-std::uint32_t packed_square_response(int side, int multiplier, int phase,
-                                     int west, int south);
+struct SquareRequest {
+    int side;
+    int multiplier;
+    int phase;
+    int west;
+    int south;
+};
+std::uint32_t packed_square_response(SquareRequest request);
 struct SpatialWork {
     std::uint64_t roots = 0, root_hits = 0, hits = 0, joins = 0, leaves = 0,
                   owners = 0, aliases = 0, refusals = 0, bytes = 0;

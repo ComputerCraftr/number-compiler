@@ -64,7 +64,7 @@ template <int M> void port_controls(unsigned seed) {
         }
         const auto canonical = cartier::canonical(word);
         std::uint64_t states = 0, cells = 0;
-        auto graph = cartier::close<M>(canonical.word, states, cells);
+        auto graph = cartier::close<M>(canonical.word, {states, cells});
         if (!graph) {
             continue;
         }
@@ -79,17 +79,17 @@ template <int M> void port_controls(unsigned seed) {
                 (4 * static_cast<std::size_t>(lanes)) + (rng() % 32);
             auto state = uniform_planes({0, 0, 0, 0});
             for (std::size_t index = 0; index < cut; ++index) {
-                digitplanes<M>(state, row[index % row.size()] - '0', lanes,
-                               true, false);
+                digitplanes<M>(
+                    {state, row[index % row.size()] - '0', lanes, true, false});
             }
             MacroWork work;
             macro_detail::BandRegion region{
                 0, cut, 0, before, canonical.phase, &*graph, row, {}, {},
             };
-            assert(region.template outlet<M>(cut, lanes, work) ==
+            assert(region.template outlet<M>({cut, lanes, work}) ==
                    macro_detail::encode<M>(state, lanes));
             assert(work.cartier_port_builds == 1);
-            assert(region.template outlet<M>(cut, lanes, work) ==
+            assert(region.template outlet<M>({cut, lanes, work}) ==
                    macro_detail::encode<M>(state, lanes));
             assert(work.cartier_port_builds == 1);
             // The same spatial phase at another live height is not the
@@ -98,16 +98,16 @@ template <int M> void port_controls(unsigned seed) {
             auto control = uniform_planes({0, 0, 0, 0});
             const auto safe_cut = cut + (4 * row.size());
             for (std::size_t index = 0; index < safe_cut; ++index) {
-                digitplanes<M>(control, row[index % row.size()] - '0', other,
-                               true, false);
+                digitplanes<M>({control, row[index % row.size()] - '0', other,
+                                true, false});
             }
             // Ensure enough columns even for a period-one lane-two cut.
             const auto safe = std::max(safe_cut, static_cast<std::size_t>(8));
             for (std::size_t index = safe_cut; index < safe; ++index) {
-                digitplanes<M>(control, row[index % row.size()] - '0', other,
-                               true, false);
+                digitplanes<M>({control, row[index % row.size()] - '0', other,
+                                true, false});
             }
-            assert(region.template outlet<M>(safe, other, work) ==
+            assert(region.template outlet<M>({safe, other, work}) ==
                    macro_detail::encode<M>(control, other));
             assert(work.cartier_port_builds == 2);
             ++checks;
@@ -127,7 +127,7 @@ template <int M> void port_controls(unsigned seed) {
         for (std::size_t iteration = 0; iteration < exponent; ++iteration) {
             expected = scalar_pair<M>(expected);
         }
-        const auto power = graph->dyadic(4096, canonical.phase);
+        const auto power = graph->dyadic({4096, canonical.phase});
         assert(expected == cartier::rotate(power.word, power.phase));
     }
     assert(admitted > 80);
@@ -188,7 +188,7 @@ template <int M> void seam_controls(unsigned rng_seed) {
     // A nonclosing graph is not a license to extrapolate a prefix.
     const auto canonical = cartier::canonical("0123456789");
     std::uint64_t st = 0, cells = 0;
-    assert(!cartier::close<M>(canonical.word, st, cells) &&
+    assert(!cartier::close<M>(canonical.word, {st, cells}) &&
            st == cartier::max_states);
     std::cout << M << " admitted randomized seam comparisons: " << admitted
               << "\n";

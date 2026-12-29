@@ -11,24 +11,37 @@
 // interior label. Both intermediate reset guards are required for the
 // three-row contraction; unresolved EQ seams are left for the caller.
 namespace causal_add::diagonal {
+constexpr std::size_t window_width = 5;
+constexpr std::size_t seam_width = 8;
 using Byte = std::uint8_t;
 using Count = std::uint64_t;
 constexpr int INVALID = -1, EMPTY = -2;
 
 constexpr phase::Symbol reset_birth(int left, int right) {
-    return phase::birth(left, right, int(left > 9), int(right > 9));
+    return phase::birth(left, right, int(left > phase::equal_sum),
+                        int(right > phase::equal_sum));
 }
-constexpr int reset_link(int left, int right, Count gap) {
-    if (left == 9 || right == 9) {
+struct ResetEndpoints {
+    int left;
+    int right;
+};
+constexpr int reset_link(ResetEndpoints endpoints, Count gap) {
+    const auto [left, right] = endpoints;
+    if (left == phase::equal_sum || right == phase::equal_sum) {
         return INVALID;
     }
     if (gap == 0) {
         return reset_birth(left, right).sum;
     }
-    const auto left_edge = phase::birth(left, 9, int(left > 9), int(right > 9));
+    const auto left_edge =
+        phase::birth(left, phase::equal_sum, int(left > phase::equal_sum),
+                     int(right > phase::equal_sum));
     const auto right_edge =
-        phase::birth(9, right, int(left > 9), int(right > 9));
-    const auto interior = phase::birth(9, 9, int(left > 9), int(right > 9));
+        phase::birth(phase::equal_sum, right, int(left > phase::equal_sum),
+                     int(right > phase::equal_sum));
+    const auto interior = phase::birth(phase::equal_sum, phase::equal_sum,
+                                       int(left > phase::equal_sum),
+                                       int(right > phase::equal_sum));
     return left_edge.sum == right_edge.sum &&
                    (gap == 1 || left_edge.sum == interior.sum)
                ? left_edge.sum
@@ -43,9 +56,9 @@ constexpr int label_join(int left, int right) {
     }
     return left == right ? left : INVALID;
 }
-constexpr int window_label(const std::array<Byte, 5> &symbols) {
+constexpr int window_label(const std::array<Byte, window_width> &symbols) {
     for (int value : symbols) {
-        if (value == 9) {
+        if (value == phase::equal_sum) {
             return INVALID;
         }
     }
@@ -64,30 +77,38 @@ constexpr int window_label(const std::array<Byte, 5> &symbols) {
     return reset_birth(left.sum, right.sum).sum;
 }
 constexpr auto reset_birth_bank() {
-    std::array<std::int16_t, std::size_t{19} * 19> table{};
-    for (std::size_t left = 0; left < 19; ++left) {
-        for (std::size_t right = 0; right < 19; ++right) {
-            const int value = left == 9 || right == 9
-                                  ? INVALID
-                                  : reset_birth(int(left), int(right)).sum;
-            table[(19 * left) + right] = std::int16_t(value);
+    std::array<std::int16_t, std::size_t{phase::sum_count} * phase::sum_count>
+        table{};
+    for (std::size_t left = 0; left < phase::sum_count; ++left) {
+        for (std::size_t right = 0; right < phase::sum_count; ++right) {
+            const int value =
+                left == phase::equal_sum || right == phase::equal_sum
+                    ? INVALID
+                    : reset_birth(int(left), int(right)).sum;
+            table[(phase::sum_count * left) + right] = std::int16_t(value);
         }
     }
     return table;
 }
 inline constexpr auto birth_bank = reset_birth_bank();
 constexpr auto quiet_bank() {
-    std::array<std::int16_t, std::size_t{19} * 19 * 19> table{};
-    for (std::size_t left = 0; left < 19; ++left) {
-        for (std::size_t center = 0; center < 19; ++center) {
-            for (std::size_t right = 0; right < 19; ++right) {
-                const int value = left == 9 || center == 9 || right == 9
-                                      ? INVALID
-                                      : phase::quiet(int(center), int(left > 9),
-                                                     int(right > 9))
-                                            .sum;
-                table[(((19 * left) + center) * 19) + right] =
-                    std::int16_t(value);
+    std::array<std::int16_t, std::size_t{phase::sum_count} * phase::sum_count *
+                                 phase::sum_count>
+        table{};
+    for (std::size_t left = 0; left < phase::sum_count; ++left) {
+        for (std::size_t center = 0; center < phase::sum_count; ++center) {
+            for (std::size_t right = 0; right < phase::sum_count; ++right) {
+                const int value =
+                    left == phase::equal_sum || center == phase::equal_sum ||
+                            right == phase::equal_sum
+                        ? INVALID
+                        : phase::quiet(int(center),
+                                       int(left > phase::equal_sum),
+                                       int(right > phase::equal_sum))
+                              .sum;
+                table[(((phase::sum_count * left) + center) *
+                       phase::sum_count) +
+                      right] = std::int16_t(value);
             }
         }
     }
@@ -95,12 +116,15 @@ constexpr auto quiet_bank() {
 }
 inline constexpr auto quiet_atoms = quiet_bank();
 constexpr auto link_bank() {
-    std::array<std::int16_t, std::size_t{2} * 19 * 19> table{};
+    std::array<std::int16_t,
+               std::size_t{2} * phase::sum_count * phase::sum_count>
+        table{};
     for (std::size_t gap = 0; gap < 2; ++gap) {
-        for (std::size_t left = 0; left < 19; ++left) {
-            for (std::size_t right = 0; right < 19; ++right) {
-                table[((((gap * 19) + left) * 19) + right)] =
-                    std::int16_t(reset_link(int(left), int(right), gap));
+        for (std::size_t left = 0; left < phase::sum_count; ++left) {
+            for (std::size_t right = 0; right < phase::sum_count; ++right) {
+                table[((((gap * phase::sum_count) + left) * phase::sum_count) +
+                       right)] =
+                    std::int16_t(reset_link({int(left), int(right)}, gap));
             }
         }
     }
@@ -111,7 +135,7 @@ struct RollingThree {
     int previous = -1, older = -1, recent = -1, quiet = -1, label = EMPTY,
         seen = 0;
     bool push(int symbol) {
-        if (symbol == 9) {
+        if (symbol == phase::equal_sum) {
             return false;
         }
         if (seen == 0) {
@@ -119,22 +143,25 @@ struct RollingThree {
             ++seen;
             return true;
         }
-        const int next =
-            birth_bank[(19 * std::size_t(previous)) + std::size_t(symbol)];
+        const int next = birth_bank[(phase::sum_count * std::size_t(previous)) +
+                                    std::size_t(symbol)];
         previous = symbol;
-        if (next < 0 || next == 9) {
+        if (next < 0 || next == phase::equal_sum) {
             return false;
         }
         if (seen >= 3) {
-            const int value = quiet_atoms[(
-                (((19 * std::size_t(older)) + std::size_t(recent)) * 19) +
-                std::size_t(next))];
-            if (value < 0 || value == 9) {
+            const int value =
+                quiet_atoms[((((phase::sum_count * std::size_t(older)) +
+                               std::size_t(recent)) *
+                              phase::sum_count) +
+                             std::size_t(next))];
+            if (value < 0 || value == phase::equal_sum) {
                 return false;
             }
             if (seen >= 4) {
                 const int joined =
-                    birth_bank[(19 * std::size_t(quiet)) + std::size_t(value)];
+                    birth_bank[(phase::sum_count * std::size_t(quiet)) +
+                               std::size_t(value)];
                 if (label != EMPTY && label != joined) {
                     return false;
                 }
@@ -161,7 +188,7 @@ struct Summary {
         result.length = 1;
         result.edge_count = 1;
         result.head[0] = result.tail[0] = symbol;
-        if (symbol == 9) {
+        if (symbol == phase::equal_sum) {
             result.prefix = result.suffix = 1;
             result.reset_only = false;
             result.three = INVALID;
@@ -174,7 +201,7 @@ struct Summary {
         return length >= 2 && prefix == 0 && suffix == 0 && one >= 0;
     }
     bool triple_ready() const {
-        return length >= 5 && reset_only && three >= 0;
+        return length >= window_width && reset_only && three >= 0;
     }
 };
 inline Summary join(const Summary &left, const Summary &right) {
@@ -193,14 +220,14 @@ inline Summary join(const Summary &left, const Summary &right) {
     result.one = label_join(left.one, right.one);
     if (left.last >= 0 && right.first >= 0) {
         result.one =
-            label_join(result.one, reset_link(left.last, right.first,
+            label_join(result.one, reset_link({left.last, right.first},
                                               left.suffix + right.prefix));
     }
     result.reset_only = left.reset_only && right.reset_only;
     result.three =
         result.reset_only ? label_join(left.three, right.three) : INVALID;
     if (result.three != INVALID) {
-        std::array<Byte, 8> seam{};
+        std::array<Byte, seam_width> seam{};
         int count = 0;
         for (int index = 0; index < left.edge_count; ++index) {
             seam[std::size_t(count++)] = left.tail[std::size_t(index)];
@@ -208,9 +235,9 @@ inline Summary join(const Summary &left, const Summary &right) {
         for (int index = 0; index < right.edge_count; ++index) {
             seam[std::size_t(count++)] = right.head[std::size_t(index)];
         }
-        for (int index = 0; index + 5 <= count; ++index) {
-            std::array<Byte, 5> window{};
-            std::copy_n(seam.begin() + index, 5, window.begin());
+        for (int index = 0; index + int(window_width) <= count; ++index) {
+            std::array<Byte, window_width> window{};
+            std::copy_n(seam.begin() + index, window_width, window.begin());
             result.three = label_join(result.three, window_label(window));
         }
     }

@@ -16,8 +16,17 @@
 
 namespace reflected_multiply::paired {
 using Word = std::uint32_t;
+constexpr int decimal_alphabet = 10;
+constexpr int quinary = 5;
+constexpr std::size_t double_states = 7;
+constexpr std::size_t five_states = 11;
+struct HitTimes {
+    std::uint64_t lo;
+    std::uint64_t hi;
+};
 template <std::size_t Dimension> struct Matrix {
-    static_assert(Dimension > 0 && Dimension <= 32);
+    static_assert(Dimension > 0 &&
+                  Dimension <= std::numeric_limits<Word>::digits);
     std::array<Word, Dimension> rows{};
     constexpr bool operator==(const Matrix &) const = default;
     constexpr bool has(std::size_t inlet, std::size_t outlet) const {
@@ -123,8 +132,8 @@ template <std::size_t Dimension> struct FirstHit {
         FirstHit combined;
         combined.relation = relation * other.relation;
         combined.duration = duration + other.duration;
-        auto add = [&](std::size_t inlet, std::size_t outlet, std::uint64_t lo,
-                       std::uint64_t hi) {
+        auto add = [&](std::size_t inlet, std::size_t outlet, HitTimes times) {
+            const auto [lo, hi] = times;
             auto &earliest_value = combined.earliest[inlet][outlet];
             earliest_value = earliest_value ? std::min(earliest_value, lo) : lo;
             combined.latest[inlet][outlet] =
@@ -135,14 +144,16 @@ template <std::size_t Dimension> struct FirstHit {
                 for (std::size_t outlet = 0; outlet < Dimension; ++outlet) {
                     if (earliest[inlet][middle] &&
                         other.relation.all.has(middle, outlet)) {
-                        add(inlet, outlet, earliest[inlet][middle],
-                            latest[inlet][middle]);
+                        add(inlet, outlet,
+                            {earliest[inlet][middle], latest[inlet][middle]});
                     }
                     if (relation.safe.has(inlet, middle) &&
                         other.earliest[middle][outlet]) {
                         add(inlet, outlet,
-                            duration + other.earliest[middle][outlet],
-                            duration + other.latest[middle][outlet]);
+                            {
+                                duration + other.earliest[middle][outlet],
+                                duration + other.latest[middle][outlet],
+                            });
                     }
                 }
             }
@@ -150,7 +161,8 @@ template <std::size_t Dimension> struct FirstHit {
         return combined;
     }
     FirstHit power(std::uint64_t count) const {
-        FirstHit result, base = *this;
+        FirstHit result;
+        FirstHit base = *this;
         while (count != 0U) {
             if ((count & std::uint64_t{1}) != 0U) {
                 result = result * base;
@@ -197,10 +209,11 @@ struct Joint {
     bool operator==(const Joint &) const = default;
 };
 template <int M> struct Bank {
-    static_assert(M == 2 || M == 5);
+    static_assert(M == 2 || M == quinary);
     static constexpr std::size_t dimension =
         static_cast<std::size_t>(M) * static_cast<std::size_t>(M);
-    static constexpr std::size_t capacity = M == 2 ? 7 : 11;
+    static constexpr std::size_t capacity =
+        M == 2 ? double_states : five_states;
     using Mat = Matrix<dimension>;
     using Id = std::uint8_t;
     static constexpr int value(int digit_value, int inlet, int outlet) {
@@ -211,7 +224,7 @@ template <int M> struct Bank {
             digit_value,
             inlet,
             outlet,
-            value(digit_value, inlet, outlet) % 10,
+            value(digit_value, inlet, outlet) % decimal_alphabet,
         };
     }
     static constexpr std::size_t label(Joint item) {
@@ -224,7 +237,7 @@ template <int M> struct Bank {
         Mat result;
         for (int inlet = 0; inlet < int(dimension); ++inlet) {
             for (int outlet = 0; outlet < int(dimension); ++outlet) {
-                if (value(digit_value, inlet, outlet) / 10 ==
+                if (value(digit_value, inlet, outlet) / decimal_alphabet ==
                     (M * (inlet % M)) + (outlet / M)) {
                     result.set(static_cast<std::size_t>(inlet),
                                static_cast<std::size_t>(outlet));
@@ -234,7 +247,7 @@ template <int M> struct Bank {
         return result;
     }
     std::array<Mat, capacity> matrices{};
-    std::array<Id, 10> letters{};
+    std::array<Id, decimal_alphabet> letters{};
     std::array<std::array<Id, capacity>, capacity> product{};
     std::size_t size = 0;
     constexpr Id intern(const Mat &result) {
@@ -251,7 +264,8 @@ template <int M> struct Bank {
     }
     constexpr Bank() {
         intern(Mat::identity());
-        for (int digit_value = 0; digit_value < 10; ++digit_value) {
+        for (int digit_value = 0; digit_value < decimal_alphabet;
+             ++digit_value) {
             letters[static_cast<std::size_t>(digit_value)] =
                 intern(digit(digit_value));
         }
@@ -288,7 +302,8 @@ template <int M> struct Bank {
     }
 };
 template <int M> inline constexpr Bank<M> bank{};
-static_assert(bank<2>.size == 7 && bank<5>.size == 11);
+static_assert(bank<2>.size == double_states &&
+              bank<quinary>.size == five_states);
 
 // Contract a marked edge against the receiving context of the SAME whole
 // cyclic path. Construct the successor from the unique joint marks.
@@ -303,10 +318,11 @@ template <int M> Step cyclic(std::string_view word) {
     }
     const auto &action = bank<M>;
     constexpr auto port_count = Bank<M>::dimension;
-    std::vector<typename Bank<M>::Id> prefix(width + 1), suffix(width + 1);
+    std::vector<typename Bank<M>::Id> prefix(width + 1);
+    std::vector<typename Bank<M>::Id> suffix(width + 1);
     for (std::size_t index = 0; index < width; ++index) {
         const int digit_value = word[index] - '0';
-        if (digit_value < 0 || digit_value > 9) {
+        if (digit_value < 0 || digit_value >= decimal_alphabet) {
             throw std::invalid_argument("invalid paired source digit");
         }
         prefix[index + 1] =

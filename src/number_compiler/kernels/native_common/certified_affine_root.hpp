@@ -3,6 +3,7 @@
 
 #include "certified_pi.hpp"
 #include "certified_root.hpp"
+#include "small_integer_root.hpp"
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -11,6 +12,11 @@
 #include <span>
 
 namespace number_compiler::native::certified_affine_root {
+constexpr unsigned max_offset = 15U;
+constexpr unsigned max_denominator = 15U;
+constexpr unsigned max_source_digits = certified_root::max_source_digits;
+constexpr unsigned source_slots = max_source_digits + 1U;
+
 // Bounded (a + sqrt(c))/d, with b=1. Each requested prefix is retained
 // exactly; a later shorter request never truncates the committed source.
 struct Context {
@@ -22,17 +28,20 @@ struct Context {
     unsigned source_cost{};
     unsigned refinements{};
     certified_pi::Stats stats{};
-    std::array<bool, 33> present{};
-    std::array<unsigned, 33> costs{};
-    std::array<certified_pi::Word, 33> floors{};
-    std::array<std::array<std::uint8_t, 32>, 33> digits{};
+    std::array<bool, source_slots> present{};
+    std::array<unsigned, source_slots> costs{};
+    std::array<certified_pi::Word, source_slots> floors{};
+    std::array<std::array<std::uint8_t, max_source_digits>, source_slots>
+        digits{};
 };
 
 inline bool initialize(Context &context, unsigned long offset,
                        unsigned long radicand, unsigned long divisor,
                        unsigned radix) {
-    if (offset > 15U || radicand == 0U || radicand > 255U || divisor == 0U ||
-        divisor > 15U || radix < 2U || radix > 16U) {
+    if (offset > max_offset || radicand == 0U ||
+        radicand > number_compiler::native::root_u8_max || divisor == 0U ||
+        divisor > max_denominator || radix < 2U ||
+        radix > certified_root::max_source_radix) {
         return false;
     }
     certified_root::Context root{static_cast<unsigned>(radicand), 1U, 0U};
@@ -55,10 +64,11 @@ inline bool initialize(Context &context, unsigned long offset,
 }
 
 inline bool refine_exact(void *opaque, unsigned target,
-                         std::array<std::uint8_t, 32> &digits) {
+                         std::array<std::uint8_t, max_source_digits> &digits) {
     auto &context = *static_cast<Context *>(opaque);
-    if (context.root.radix < 2U || context.root.radix > 16U ||
-        context.denominator == 0U || target > 32U) {
+    if (context.root.radix < 2U ||
+        context.root.radix > certified_root::max_source_radix ||
+        context.denominator == 0U || target > max_source_digits) {
         return false;
     }
     if (context.present[target]) {
@@ -67,7 +77,7 @@ inline bool refine_exact(void *opaque, unsigned target,
         return true;
     }
     if (target != 0U) {
-        std::array<std::uint8_t, 32> unused{};
+        std::array<std::uint8_t, max_source_digits> unused{};
         if (!certified_root::refine_exact(&context.root, target, unused) ||
             context.root.precision != target) {
             return false;
@@ -103,7 +113,7 @@ inline bool refine_exact(void *opaque, unsigned target,
     if (scale != certified_pi::Word{context.whole, 0U, 0U}) {
         return false;
     }
-    for (unsigned previous = 1U; previous <= 32U; ++previous) {
+    for (unsigned previous = 1U; previous <= max_source_digits; ++previous) {
         if (!context.present[previous]) {
             continue;
         }
@@ -122,8 +132,10 @@ inline bool refine_exact(void *opaque, unsigned target,
     return true;
 }
 inline bool refine(void *opaque, unsigned target,
-                   std::array<std::uint8_t, 32> &digits) {
-    if (target != 0U && target != 8U && target != 16U && target != 32U) {
+                   std::array<std::uint8_t, max_source_digits> &digits) {
+    if (target != 0U && target != certified_root::first_refinement_digits &&
+        target != certified_root::middle_refinement_digits &&
+        target != max_source_digits) {
         return false;
     }
     return refine_exact(opaque, target, digits);

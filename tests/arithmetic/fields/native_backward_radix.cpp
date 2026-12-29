@@ -5,6 +5,16 @@
 #include <iostream>
 #include <vector>
 
+constexpr unsigned band_width = 24;
+constexpr unsigned sentinel = 42;
+constexpr unsigned sentinel_digit = 7;
+constexpr unsigned decimal_base = 10;
+constexpr unsigned nonunit_denominator = 6;
+constexpr unsigned prime_denominator = 11;
+constexpr unsigned short_band = 8;
+constexpr unsigned oversized_band = 4097;
+constexpr auto oversized_start = 1ULL << 63U;
+
 namespace backward = number_compiler::native::backward_radix;
 
 int main() try {
@@ -14,8 +24,8 @@ int main() try {
             for (const std::uint64_t start :
                  std::array{0ULL, 1ULL, 31ULL, (1ULL << 40U) + 17ULL}) {
                 backward::Band band;
-                if (!backward::issue(numerator, denominator, radix, start, 24U,
-                                     band)) {
+                if (!backward::issue(numerator, denominator, radix, start,
+                                     band_width, band)) {
                     return 1;
                 }
                 std::cout << numerator << ' ' << denominator << ' ' << radix
@@ -31,15 +41,19 @@ int main() try {
         }
     }
     backward::Band rejected;
-    rejected.initial = 42U;
-    rejected.digits = {7U};
-    if (backward::issue(1U, 6U, 10U, 0U, 8U, rejected) ||
-        backward::issue(1U, 1U, 10U, 0U, 8U, rejected) ||
-        backward::issue(0U, 11U, 10U, 0U, 8U, rejected) ||
-        backward::issue(1U, 11U, 10U, 0U, 4097U, rejected) ||
-        backward::issue(1U, 11U, 10U, 1ULL << 63U, 8U, rejected) ||
-        rejected.initial != 42U ||
-        rejected.digits != std::vector<std::uint8_t>{7U}) {
+    rejected.initial = sentinel;
+    rejected.digits = {sentinel_digit};
+    if (backward::issue(1U, nonunit_denominator, decimal_base, 0U, short_band,
+                        rejected) ||
+        backward::issue(1U, 1U, decimal_base, 0U, short_band, rejected) ||
+        backward::issue(0U, prime_denominator, decimal_base, 0U, short_band,
+                        rejected) ||
+        backward::issue(1U, prime_denominator, decimal_base, 0U, oversized_band,
+                        rejected) ||
+        backward::issue(1U, prime_denominator, decimal_base, oversized_start,
+                        short_band, rejected) ||
+        rejected.initial != sentinel ||
+        rejected.digits != std::vector<std::uint8_t>{sentinel_digit}) {
         return 2;
     }
 } catch (...) {

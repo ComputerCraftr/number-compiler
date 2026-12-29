@@ -5,18 +5,30 @@
 #include <iostream>
 #include <limits>
 
+constexpr unsigned sentinel = 0x1234;
+constexpr int hex_width = 16;
+constexpr unsigned corrupted_width = 12;
+constexpr unsigned capacity = 32;
+constexpr unsigned first_width = 8;
+constexpr unsigned extended_width = 16;
+constexpr unsigned octal = 8;
+constexpr unsigned overflow_offset = 120;
+constexpr unsigned straddle_width = 6;
+constexpr unsigned unsupported_radix = 36;
+constexpr unsigned outside_offset = 4096;
+
 namespace pi = number_compiler::native::certified_pi;
 
 static void emit(unsigned offset, unsigned radix, unsigned digits) {
-    pi::Word result{0x1234U, 0U, 0U};
+    pi::Word result{sentinel, 0U, 0U};
     unsigned cost = 0;
     pi::Stats stats{};
     const bool accepted = pi::floor(offset, radix, digits, result, cost, stats);
     std::cout << offset << ' ' << radix << ' ' << digits << ' ' << accepted
-              << ' ' << std::hex << std::setfill('0') << std::setw(16)
-              << result[2] << std::setw(16) << result[1] << std::setw(16)
-              << result[0] << std::dec << ' ' << cost << ' ' << stats.divisions
-              << ' ' << stats.division_chunks << '\n';
+              << ' ' << std::hex << std::setfill('0') << std::setw(hex_width)
+              << result[2] << std::setw(hex_width) << result[1]
+              << std::setw(hex_width) << result[0] << std::dec << ' ' << cost
+              << ' ' << stats.divisions << ' ' << stats.division_chunks << '\n';
 }
 
 static bool check_source(unsigned offset, unsigned radix) {
@@ -46,14 +58,16 @@ static bool check_source(unsigned offset, unsigned radix) {
     }
     context.committed[0] ^= 1U;
     const auto corrupted = context.committed;
-    if (pi::refine(context, 12U, context.committed) ||
-        context.committed != corrupted || pi::refine(context, 12U, word) ||
-        pi::refine(context, 33U, word)) {
+    if (pi::refine(context, corrupted_width, context.committed) ||
+        context.committed != corrupted ||
+        pi::refine(context, corrupted_width, word) ||
+        pi::refine(context, capacity + 1, word)) {
         return false;
     }
     pi::SourceContext alias{offset, radix};
-    return pi::refine(alias, 8U, alias.committed) &&
-           pi::refine(alias, 16U, alias.committed) && alias.precision == 16U;
+    return pi::refine(alias, first_width, alias.committed) &&
+           pi::refine(alias, extended_width, alias.committed) &&
+           alias.precision == extended_width;
 }
 
 int main() {
@@ -63,7 +77,8 @@ int main() {
         auto stats = initial;
         pi::Word result{};
         unsigned cost = 0;
-        if (pi::floor(120U, 8U, 8U, result, cost, stats) ||
+        if (pi::floor(overflow_offset, octal, first_width, result, cost,
+                      stats) ||
             stats.divisions != initial.divisions ||
             stats.division_chunks != initial.division_chunks ||
             result != pi::Word{}) {
@@ -81,9 +96,9 @@ int main() {
         }
     }
     // Directed first-pass bounds straddle 201 at radix 2, six places.
-    emit(0U, 2U, 6U);
+    emit(0U, 2U, straddle_width);
     // These decline before exposing a partial result.
-    emit(0U, 36U, 32U);
-    emit(4096U, 8U, 0U);
-    emit(0U, 8U, 33U);
+    emit(0U, unsupported_radix, capacity);
+    emit(outside_offset, octal, 0U);
+    emit(0U, octal, capacity + 1);
 }

@@ -10,6 +10,8 @@
 #include <string_view>
 
 namespace reflected_multiply {
+constexpr unsigned kSuffixPlaneCount = 5U;
+constexpr unsigned kSuffixMaxDigit = 9U;
 struct C0SuffixResidual {
     std::string current;
     std::string previous;
@@ -34,8 +36,10 @@ inline void c0_suffix_pair(std::string_view input, bool quiet,
             value = doubled[static_cast<unsigned char>(input[index - 2])];
         }
         if (index >= 1 && index - 1 < input.size()) {
-            value +=
-                static_cast<unsigned char>(input[index - 1]) >= 5U ? 1U : 0U;
+            value += static_cast<unsigned char>(input[index - 1]) >=
+                             kSuffixPlaneCount
+                         ? 1U
+                         : 0U;
         }
         return value;
     };
@@ -44,8 +48,8 @@ inline void c0_suffix_pair(std::string_view input, bool quiet,
     output.resize(width);
     for (std::size_t position = 0; position < width; ++position) {
         const unsigned digit = first(position + shift + 1);
-        output[position] =
-            static_cast<char>(doubled[digit] + (carry >= 5U ? 1U : 0U));
+        output[position] = static_cast<char>(
+            doubled[digit] + (carry >= kSuffixPlaneCount ? 1U : 0U));
         carry = digit;
     }
 }
@@ -53,12 +57,43 @@ inline void c0_suffix_pair(std::string_view input, bool quiet,
 // Evaluate just the representative already admitted by the all-exterior
 // miter. The caller authenticates its receipt and reserves these temporary
 // buffers. Count cells in the same units as the Python representative.
-inline C0SuffixResidual
-c0_suffix_residual(std::string_view inlet, std::size_t demand,
-                   std::size_t period, bool quiet, std::size_t offset,
-                   std::uint64_t max_cells, std::size_t current_start,
-                   std::size_t current_count, std::size_t previous_start,
-                   std::size_t previous_count) {
+struct C0ResidualInput {
+    std::string_view inlet;
+    std::size_t demand;
+    std::size_t period;
+    bool quiet;
+    std::size_t offset;
+    std::uint64_t max_cells;
+    std::size_t current_start;
+    std::size_t current_count;
+    std::size_t previous_start;
+    std::size_t previous_count;
+};
+struct C0CaptureInput {
+    C0SuffixResidual &result;
+    const std::string &current;
+    const C0ResidualInput &input;
+    std::size_t previous_offset;
+    std::size_t position;
+};
+inline void c0_capture(C0CaptureInput args) {
+    const auto &[result, current, input, previous_offset, position] = args;
+    const auto &[inlet, demand, period, quiet, offset, max_cells, current_start,
+                 current_count, previous_start, previous_count] = input;
+    if (position == offset) {
+        result.current_units = static_cast<unsigned char>(current[0]);
+        result.current.assign(current, current_start, current_count);
+    }
+    if (position == previous_offset) {
+        result.previous_units = static_cast<unsigned char>(current[0]);
+        if (previous_count != 0) {
+            result.previous.assign(current, previous_start, previous_count);
+        }
+    }
+}
+inline C0SuffixResidual c0_suffix_residual(C0ResidualInput input) {
+    const auto &[inlet, demand, period, quiet, offset, max_cells, current_start,
+                 current_count, previous_start, previous_count] = input;
     const bool admitted_shape =
         (inlet.size() == 425 && demand == 417 && period == 576) ||
         (inlet.size() == 434 && demand == 416 && period == 1728);
@@ -66,9 +101,10 @@ c0_suffix_residual(std::string_view inlet, std::size_t demand,
         current_start > demand || current_count > demand - current_start ||
         previous_start > demand || previous_count > demand - previous_start ||
         inlet.front() == 0 ||
-        ((static_cast<unsigned char>(inlet.front()) < 5U) != quiet) ||
+        ((static_cast<unsigned char>(inlet.front()) < kSuffixPlaneCount) !=
+         quiet) ||
         std::any_of(inlet.begin(), inlet.end(), [](char digit) {
-            return static_cast<unsigned char>(digit) > 9U;
+            return static_cast<unsigned char>(digit) > kSuffixMaxDigit;
         })) {
         throw std::invalid_argument("invalid C0 suffix residual geometry");
     }
@@ -89,19 +125,7 @@ c0_suffix_residual(std::string_view inlet, std::size_t demand,
     std::string current(inlet);
     std::string next;
     next.reserve(inlet.size() + 1);
-    const auto capture = [&](std::size_t position) {
-        if (position == offset) {
-            result.current_units = static_cast<unsigned char>(current[0]);
-            result.current.assign(current, current_start, current_count);
-        }
-        if (position == previous_offset) {
-            result.previous_units = static_cast<unsigned char>(current[0]);
-            if (previous_count != 0) {
-                result.previous.assign(current, previous_start, previous_count);
-            }
-        }
-    };
-    capture(0);
+    c0_capture({result, current, input, previous_offset, 0});
     for (std::size_t pair = 0; pair < pairs; ++pair) {
         const bool phase = (pair % 2) == 0 ? quiet : !quiet;
         const std::size_t width =
@@ -109,8 +133,8 @@ c0_suffix_residual(std::string_view inlet, std::size_t demand,
         result.cells += current.size() + width;
         ++result.transfers;
         c0_suffix_pair(current, phase, width, next);
-        if (next[0] == 0 ||
-            (static_cast<unsigned char>(next[0]) < 5U) == phase) {
+        if (next[0] == 0 || (static_cast<unsigned char>(next[0]) <
+                             kSuffixPlaneCount) == phase) {
             result.current.clear();
             result.previous.clear();
             result.current_units = result.previous_units = 0;
@@ -118,7 +142,7 @@ c0_suffix_residual(std::string_view inlet, std::size_t demand,
             return result;
         }
         current.swap(next);
-        capture(2 * (pair + 1));
+        c0_capture({result, current, input, previous_offset, 2 * (pair + 1)});
     }
     return result;
 }

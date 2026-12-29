@@ -129,7 +129,7 @@ void check_response_bank() {
     }
     for (unsigned index = 44; index-- > 0;) {
         assert(!row.get(index));
-        row.set(index, index + 1);
+        row.set({index, index + 1});
     }
     for (unsigned index = 0; index < 44; ++index) {
         assert(seen[index] && row.get(index) == index + 1);
@@ -138,7 +138,7 @@ void check_response_bank() {
     Bank bank(16ULL << 20U, work, -1);
     Digits source(16384, 18);
     int center = -1;
-    bank.admit_period([](auto) { return 18U; }, source.size(), 1);
+    bank.admit_period([](auto) { return 18U; }, {source.size(), 1});
     assert(work.nodes == 1); // One retained run represents all copies.
     std::uint64_t reused = 0;
     for (unsigned index = 0; index < 12; ++index) {

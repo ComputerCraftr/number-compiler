@@ -16,6 +16,16 @@
 #include <vector>
 
 namespace causal_add::border {
+inline constexpr int frontier_constant_action_budget_bytes = 640;
+inline constexpr unsigned frontier_constant_action_capacity_factor = 320U;
+inline constexpr int frontier_constant_bank_budget_bytes = 1024;
+inline constexpr int frontier_constant_bits_per_byte = 8;
+inline constexpr unsigned frontier_constant_decimal_base_u = 10U;
+inline constexpr int frontier_constant_node_budget_bytes = 512;
+inline constexpr int frontier_constant_plane_count = 5;
+inline constexpr int frontier_constant_sample_columns = 128;
+inline constexpr int frontier_constant_word_bits_i = 64;
+inline constexpr int frontier_constant_word_last_bit = 63;
 struct Work {
     std::uint64_t hits = 0, joins = 0, leaves = 0, skipped_columns = 0,
                   nodes = 0, peak_bytes = 0, steps = 0, births = 0,
@@ -39,9 +49,16 @@ struct Node {
 // Receiving symbols are a finite alphabet, not a general dictionary.
 constexpr unsigned receiving_slot(unsigned port_a, unsigned port_b, bool growth,
                                   unsigned prior) {
-    return growth ? 4U + (10U * ((2U * port_a) + port_b)) + prior
+    return growth ? 4U +
+                        (frontier_constant_decimal_base_u *
+                         ((2U * port_a) + port_b)) +
+                        prior
                   : (2U * port_a) + port_b;
 }
+struct ResponseEntry {
+    unsigned slot;
+    Id id;
+};
 struct ResponseRow {
     Word occupied = 0;
     std::vector<Id> values;
@@ -52,7 +69,8 @@ struct ResponseRow {
                          std::popcount(occupied & (bit - 1)))]
                    : 0;
     }
-    void set(unsigned slot, Id id) {
+    void set(ResponseEntry entry) {
+        const auto [slot, id] = entry;
         const Word bit = Word{1} << slot;
         const auto rank = std::popcount(occupied & (bit - 1));
         if ((occupied & bit) != 0U) {
@@ -120,13 +138,16 @@ class Bank {
         if (const auto it = leaf_ids.find(key); it != leaf_ids.end()) {
             return it->second;
         }
-        charge(512); // node/response-row capacity, hash key/bucket and
-                     // allocator margin
+        charge(
+            frontier_constant_node_budget_bytes); // node/response-row capacity,
+                                                  // hash key/bucket and
+                                                  // allocator margin
         const Id id = Id(nodes.size());
         const unsigned first = digit(port_p, 0);
         const Word mask = ones(port_n);
         bool uniform = true;
-        for (unsigned port_k = 0; port_k < 5; ++port_k) {
+        for (unsigned port_k = 0; port_k < frontier_constant_plane_count;
+             ++port_k) {
             uniform &= port_p[port_k] ==
                        ((((first >> port_k) & 1U) != 0U) ? mask : 0U);
         }
@@ -152,7 +173,8 @@ class Bank {
         return id;
     }
     Id intern_join(Id port_a, Id port_b) {
-        const Node port_l = nodes[port_a], port_r = nodes[port_b];
+        const Node port_l = nodes[port_a];
+        const Node port_r = nodes[port_b];
         // Equal uniform children are one exact run action, not a binary tree
         // of identical physical copies. Width is geometric output extent.
         if (port_l.uniform >= 0 && port_l.uniform == port_r.uniform) {
@@ -163,7 +185,7 @@ class Bank {
         if (const auto it = join_ids.find(key); it != join_ids.end()) {
             return it->second;
         }
-        charge(512);
+        charge(frontier_constant_node_budget_bytes);
         const Id id = Id(nodes.size());
         nodes.push_back({
             port_a,
@@ -188,7 +210,9 @@ class Bank {
             Id left;
             unsigned stage;
         };
-        std::array<Frame, (sizeof(std::size_t) * 8) + 1> pending{};
+        std::array<Frame,
+                   (sizeof(std::size_t) * frontier_constant_bits_per_byte) + 1>
+            pending{};
         std::size_t depth = 1;
         pending[0] = {start, size, 0, 0};
         Id result = 0;
@@ -210,7 +234,7 @@ class Bank {
             } else if (frame.stage == 2) {
                 result = intern_join(frame.left, result);
                 --depth;
-            } else if (frame.size <= 64) {
+            } else if (frame.size <= frontier_constant_word_bits_i) {
                 Planes planes{};
                 for (unsigned index = 0; index < frame.size; ++index) {
                     put(planes, index, read(frame.start + index));
@@ -230,9 +254,10 @@ class Bank {
         return result;
     }
     Id constant(std::size_t port_n, unsigned port_d) {
-        if (port_n <= 64) {
+        if (port_n <= frontier_constant_word_bits_i) {
             Planes port_p{};
-            for (unsigned port_k = 0; port_k < 5; ++port_k) {
+            for (unsigned port_k = 0; port_k < frontier_constant_plane_count;
+                 ++port_k) {
                 if (((port_d >> port_k) & 1U) != 0U) {
                     port_p[port_k] = ones(unsigned(port_n));
                 }
@@ -243,7 +268,7 @@ class Bank {
         if (const auto it = constant_ids.find(key); it != constant_ids.end()) {
             return it->second;
         }
-        charge(512);
+        charge(frontier_constant_node_budget_bytes);
         const Id id = Id(nodes.size());
         const unsigned port = port_d == 9 ? pass : unsigned(port_d > 9);
         nodes.push_back({
@@ -262,15 +287,34 @@ class Bank {
         ++work.nodes;
         return id;
     }
-    Id with_ends(std::size_t size, unsigned digit_value, unsigned first,
-                 unsigned last) {
+    struct EndDigits {
+        std::size_t size;
+        unsigned digit_value;
+        unsigned first;
+        unsigned last;
+    };
+    Id endpoints_leaf(EndDigits args) {
+        const auto [size, digit_value, first, last] = args;
+        Planes planes = nodes[constant(size, digit_value)].planes;
+        for (unsigned bit = 0; bit < frontier_constant_plane_count; ++bit) {
+            planes[bit] = (planes[bit] & ~Word(1)) | Word((first >> bit) & 1U);
+            const Word tail = Word(1) << (size - 1);
+            planes[bit] = (planes[bit] & ~tail) |
+                          (((last >> bit) & 1U) != 0U ? tail : 0U);
+        }
+        return intern_leaf(unsigned(size), planes);
+    }
+    Id with_ends(EndDigits args) {
+        const auto [size, digit_value, first, last] = args;
         struct Frame {
             std::size_t size;
             unsigned first, last;
             Id left;
             unsigned stage;
         };
-        std::array<Frame, (sizeof(std::size_t) * 8) + 1> pending{};
+        std::array<Frame,
+                   (sizeof(std::size_t) * frontier_constant_bits_per_byte) + 1>
+            pending{};
         std::size_t depth = 1;
         pending[0] = {size, first, last, 0, 0};
         Id result = 0;
@@ -303,17 +347,9 @@ class Bank {
             }
             if (frame.first == digit_value && frame.last == digit_value) {
                 result = constant(frame.size, digit_value);
-            } else if (frame.size <= 64) {
-                Planes planes = nodes[constant(frame.size, digit_value)].planes;
-                for (unsigned bit = 0; bit < 5; ++bit) {
-                    planes[bit] = (planes[bit] & ~Word(1)) |
-                                  Word((frame.first >> bit) & 1U);
-                    const Word tail = Word(1) << (frame.size - 1);
-                    planes[bit] =
-                        (planes[bit] & ~tail) |
-                        (((frame.last >> bit) & 1U) != 0U ? tail : 0U);
-                }
-                result = intern_leaf(unsigned(frame.size), planes);
+            } else if (frame.size <= frontier_constant_word_bits_i) {
+                result = endpoints_leaf(
+                    {frame.size, digit_value, frame.first, frame.last});
             } else {
                 const auto split = 64 * std::bit_floor((frame.size - 1) / 64);
                 frame.stage = 1;
@@ -327,19 +363,69 @@ class Bank {
         }
         return result;
     }
+    struct TransformFrame {
+        Id source, left;
+        unsigned inlet_low, inlet_high, prior, stage;
+        unsigned right_low, right_prior;
+    };
+    bool analytic_action(const TransformFrame &frame, const Node &source,
+                         Action &result, bool growth) {
+        if (growth && source.marker >= 0 && source.uniform < 0) {
+            const unsigned value = unsigned(2 * source.marker);
+            const unsigned first =
+                unsigned(
+                    phase::digit(int(source.first), int(frame.inlet_low))) +
+                frame.prior;
+            result.output = with_ends({source.size, value, first, value});
+            result.marker_run = true;
+            result.inlet_low = frame.inlet_low;
+            result.inlet_high = frame.inlet_high;
+            result.growth = true;
+            result.prior_high = frame.prior;
+            ++work.joins;
+            ++work.marker_runs;
+            work.skipped_columns += source.size;
+        } else if (source.size > frontier_constant_word_bits_i &&
+                   source.uniform >= 0) {
+            const int symbol = source.uniform;
+            const unsigned low_carry =
+                symbol == 9 ? frame.inlet_low : unsigned(symbol > 9);
+            const unsigned high_carry =
+                symbol == 9 ? frame.inlet_high : unsigned(symbol > 9);
+            const unsigned low = unsigned(phase::digit(symbol, int(low_carry)));
+            const unsigned high =
+                unsigned(phase::digit(symbol, int(high_carry)));
+            const unsigned first =
+                unsigned(phase::digit(symbol, int(frame.inlet_low))) +
+                (growth ? frame.prior : high);
+            const unsigned last =
+                low +
+                (growth
+                     ? high
+                     : unsigned(phase::digit(symbol, int(frame.inlet_high))));
+            result.output = with_ends({source.size, low + high, first, last});
+            result.uniform = symbol;
+            result.inlet_low = frame.inlet_low;
+            result.inlet_high = frame.inlet_high;
+            result.growth = growth;
+            result.prior_high = growth ? frame.prior : 0;
+            ++work.joins;
+            work.skipped_columns += source.size;
+        } else {
+            return false;
+        }
+        return true;
+    }
     Id transform(Id source_id, unsigned inlet_low, unsigned inlet_high,
                  bool growth, unsigned prior_high) {
-        struct Frame {
-            Id source, left;
-            unsigned inlet_low, inlet_high, prior, stage;
-            unsigned right_low, right_prior;
-        };
-        std::array<Frame, (sizeof(std::size_t) * 8) + 1> pending{};
+        std::array<TransformFrame,
+                   (sizeof(std::size_t) * frontier_constant_bits_per_byte) + 1>
+            pending{};
         std::size_t depth = 1;
         pending[0] = {source_id, 0, inlet_low, inlet_high, prior_high, 0, 0, 0};
         Id completed = 0;
         while (depth != 0) {
-            Frame &frame = pending[depth - 1];
+            TransformFrame &frame = pending[depth - 1];
             const auto slot = receiving_slot(frame.inlet_low, frame.inlet_high,
                                              growth, frame.prior);
             const Node source = nodes[frame.source];
@@ -352,47 +438,8 @@ class Bank {
                     --depth;
                     continue;
                 }
-                if (growth && source.marker >= 0 && source.uniform < 0) {
-                    const unsigned value = unsigned(2 * source.marker);
-                    const unsigned first =
-                        unsigned(phase::digit(int(source.first),
-                                              int(frame.inlet_low))) +
-                        frame.prior;
-                    result.output = with_ends(source.size, value, first, value);
-                    result.marker_run = true;
-                    result.inlet_low = frame.inlet_low;
-                    result.inlet_high = frame.inlet_high;
-                    result.growth = true;
-                    result.prior_high = frame.prior;
-                    ++work.joins;
-                    ++work.marker_runs;
-                    work.skipped_columns += source.size;
-                } else if (source.size > 64 && source.uniform >= 0) {
-                    const int symbol = source.uniform;
-                    const unsigned low_carry =
-                        symbol == 9 ? frame.inlet_low : unsigned(symbol > 9);
-                    const unsigned high_carry =
-                        symbol == 9 ? frame.inlet_high : unsigned(symbol > 9);
-                    const unsigned low =
-                        unsigned(phase::digit(symbol, int(low_carry)));
-                    const unsigned high =
-                        unsigned(phase::digit(symbol, int(high_carry)));
-                    const unsigned first =
-                        unsigned(phase::digit(symbol, int(frame.inlet_low))) +
-                        (growth ? frame.prior : high);
-                    const unsigned last =
-                        low + (growth ? high
-                                      : unsigned(phase::digit(
-                                            symbol, int(frame.inlet_high))));
-                    result.output =
-                        with_ends(source.size, low + high, first, last);
-                    result.uniform = symbol;
-                    result.inlet_low = frame.inlet_low;
-                    result.inlet_high = frame.inlet_high;
-                    result.growth = growth;
-                    result.prior_high = growth ? frame.prior : 0;
-                    ++work.joins;
-                    work.skipped_columns += source.size;
+                if (analytic_action(frame, source, result, growth)) {
+                    // The exact marked action was admitted by the source.
                 } else if (source.left == 0U) {
                     const auto response = leaf(
                         source.planes, unsigned(source.size), frame.inlet_low,
@@ -402,8 +449,8 @@ class Bank {
                     result.mark = response.mark;
                     ++work.leaves;
                 } else {
-                    const Node left = nodes[source.left],
-                               right = nodes[source.right];
+                    const Node left = nodes[source.left];
+                    const Node right = nodes[source.right];
                     frame.right_low =
                         apply(left.ports.forward, frame.inlet_low);
                     const unsigned middle =
@@ -444,51 +491,65 @@ class Bank {
                                             actions[result.right].output);
                 ++work.joins;
             }
-            charge(640);
+            charge(frontier_constant_action_budget_bytes);
             completed = Id(actions.size());
             result.source = frame.source;
             result.slot = slot;
             actions.push_back(result);
-            responses[frame.source].set(slot, completed);
+            responses[frame.source].set({slot, completed});
             --depth;
         }
         return completed;
     }
-    Id append(Id id, unsigned port_d) {
+    struct AppendDigit {
+        Id id;
+        unsigned port_d;
+    };
+    bool append_descend(
+        const Node &node, Id &id,
+        std::array<Id, (sizeof(std::size_t) * frontier_constant_bits_per_byte) +
+                           1> &lefts,
+        std::size_t &depth) {
+        const auto left_size = node.left != 0U
+                                   ? nodes[node.left].size
+                                   : 64 * std::bit_floor((node.size - 1) / 64);
+        const auto right_size = node.size - left_size;
+        if (left_size != right_size) {
+            const auto left = node.left != 0U
+                                  ? node.left
+                                  : constant(left_size, unsigned(node.uniform));
+            const auto right =
+                node.right != 0U ? node.right
+                                 : constant(right_size, unsigned(node.uniform));
+            if (depth == lefts.size()) {
+                throw Refused{};
+            }
+            lefts[depth++] = left;
+            id = right;
+            return true;
+        }
+        return false;
+    }
+    Id append(AppendDigit args) {
+        auto [id, port_d] = args;
         // Each descent takes the canonical right suffix, at most one per
         // bit of size_t. Retain left siblings until the result is known.
-        std::array<Id, (sizeof(std::size_t) * 8) + 1> lefts{};
+        std::array<Id,
+                   (sizeof(std::size_t) * frontier_constant_bits_per_byte) + 1>
+            lefts{};
         std::size_t depth = 0;
         Id result = 0;
         while (result == 0) {
             const Node node = nodes[id];
             if (node.uniform >= 0 && unsigned(node.uniform) == port_d) {
                 result = constant(node.size + 1, port_d);
-            } else if (node.size < 64) {
+            } else if (node.size < frontier_constant_word_bits_i) {
                 Planes planes = node.planes;
                 put(planes, unsigned(node.size), port_d);
                 result = intern_leaf(unsigned(node.size + 1), planes);
-            } else if (node.size > 64) {
-                const auto left_size =
-                    node.left != 0U ? nodes[node.left].size
-                                    : 64 * std::bit_floor((node.size - 1) / 64);
-                const auto right_size = node.size - left_size;
-                if (left_size != right_size) {
-                    const auto left =
-                        node.left != 0U
-                            ? node.left
-                            : constant(left_size, unsigned(node.uniform));
-                    const auto right =
-                        node.right != 0U
-                            ? node.right
-                            : constant(right_size, unsigned(node.uniform));
-                    if (depth == lefts.size()) {
-                        throw Refused{};
-                    }
-                    lefts[depth++] = left;
-                    id = right;
-                    continue;
-                }
+            } else if (node.size > frontier_constant_word_bits_i &&
+                       append_descend(node, id, lefts, depth)) {
+                continue;
             }
             if (result == 0) {
                 Planes planes{};
@@ -505,7 +566,9 @@ class Bank {
         // Preflight the bounded stack before emitting anything, so refusal
         // cannot leave a partially published destination.
         for (unsigned pass_index = 0; pass_index < 2; ++pass_index) {
-            std::array<Id, (sizeof(std::size_t) * 8) + 1> pending{};
+            std::array<
+                Id, (sizeof(std::size_t) * frontier_constant_bits_per_byte) + 1>
+                pending{};
             std::size_t count = 1;
             pending[0] = root_id;
             while (count != 0) {
@@ -537,7 +600,7 @@ class Bank {
     int center;
     Bank(std::uint64_t bytes, Work &port_w, int middle)
         : cap(bytes), work(port_w), center(middle) {
-        charge(1024);
+        charge(frontier_constant_bank_budget_bytes);
     }
     template <typename Read>
     bool admit(Read read, std::size_t size, bool require_sharing = true) {
@@ -547,13 +610,20 @@ class Bank {
         root = build(read, 0, size);
         // The literal source is acquired once. Do not open an action for
         // each occurrence to decide whether the grammar has repeated leaves.
-        return !require_sharing || leaf_ids.size() < (size + 63) / 64;
+        return !require_sharing ||
+               leaf_ids.size() < (size + frontier_constant_word_last_bit) /
+                                     frontier_constant_word_bits_i;
     }
     // The caller has compared every acquired symbol with this period.
     // Compile the proven repeat by phase and subtree length rather than
     // re-reading its physical copies. Constant words use the same DAG bank.
+    struct PeriodicExtent {
+        std::size_t size;
+        unsigned period;
+    };
     template <typename Read>
-    void admit_period(Read read, std::size_t size, unsigned period) {
+    void admit_period(Read read, PeriodicExtent extent) {
+        const auto [size, period] = extent;
         if (period == 1) {
             root = constant(size, read(0));
             return;
@@ -564,7 +634,9 @@ class Bank {
             unsigned offset, stage;
             Id left;
         };
-        std::array<Frame, (sizeof(std::size_t) * 8) + 1> pending{};
+        std::array<Frame,
+                   (sizeof(std::size_t) * frontier_constant_bits_per_byte) + 1>
+            pending{};
         std::size_t depth = 1;
         pending[0] = {size, 0, 0, 0};
         Id result = 0;
@@ -577,7 +649,7 @@ class Bank {
                     --depth;
                     continue;
                 }
-                if (frame.size <= 64) {
+                if (frame.size <= frontier_constant_word_bits_i) {
                     Planes planes{};
                     for (unsigned index = 0; index < frame.size; ++index) {
                         put(planes, index,
@@ -611,7 +683,7 @@ class Bank {
             } else {
                 result = intern_join(frame.left, result);
             }
-            charge(128);
+            charge(frontier_constant_sample_columns);
             memo.emplace(key, result);
             --depth;
         }
@@ -639,7 +711,7 @@ class Bank {
             } else {
                 const int sum =
                     last_marker.port_b + (2 * center) - (9 * int(center >= 5));
-                next = append(next, unsigned(sum));
+                next = append({next, unsigned(sum)});
                 next_center = -1;
             }
         }
@@ -654,6 +726,67 @@ class Bank {
     // have interned partial results, but it has not changed root or center.
     // Relocate live source nodes and compatible marked action chains,
     // then rebuild exact interners. No physical digit walk.
+    struct RetainBudget {
+        std::uint64_t retained;
+        std::size_t old_action_bytes;
+        std::size_t remap_bytes;
+    };
+    void retain_actions(const std::vector<Id> &relocation,
+                        RetainBudget budget) {
+        const auto [retained, old_action_bytes, remap_bytes] = budget;
+        std::vector<Id> remap(actions.size(), 0);
+        Id next_id = 1;
+        const auto retain_limit = retained + ((cap - retained) / 2);
+        for (Id port_i = 1; port_i < actions.size(); ++port_i) {
+            Action port_a = actions[port_i];
+            if ((relocation[port_a.source] == 0U) ||
+                (relocation[port_a.output] == 0U) ||
+                ((port_a.left != 0U) && (remap[port_a.left] == 0U)) ||
+                ((port_a.right != 0U) && (remap[port_a.right] == 0U))) {
+                continue;
+            }
+            if (held + frontier_constant_action_budget_bytes > retain_limit ||
+                held + frontier_constant_action_budget_bytes +
+                        old_action_bytes + remap_bytes +
+                        (relocation.size() * sizeof(Id)) >
+                    cap) {
+                break;
+            }
+            port_a.source = relocation[port_a.source];
+            port_a.output = relocation[port_a.output];
+            port_a.left = remap[port_a.left];
+            port_a.right = remap[port_a.right];
+            charge(frontier_constant_action_budget_bytes);
+            remap[port_i] = next_id;
+            actions[next_id] = port_a;
+            responses[port_a.source].set({port_a.slot, next_id++});
+            ++work.retained_actions;
+            work.peak_bytes = std::max(work.peak_bytes,
+                                       held + old_action_bytes + remap_bytes +
+                                           (relocation.size() * sizeof(Id)));
+        }
+        actions.resize(next_id);
+        // Capacity is retained by vector::resize. Account for it while
+        // constructing the compact vector, or keep the original storage
+        // charged (rather than claiming that it has been freed).
+        if (actions.capacity() * sizeof(Action) >
+            frontier_constant_action_capacity_factor * actions.size()) {
+            if (held + old_action_bytes + remap_bytes +
+                    (relocation.size() * sizeof(Id)) +
+                    (actions.size() * sizeof(Action)) <=
+                cap) {
+                work.peak_bytes = std::max(
+                    work.peak_bytes, held + old_action_bytes + remap_bytes +
+                                         (relocation.size() * sizeof(Id)) +
+                                         (actions.size() * sizeof(Action)));
+                std::vector<Action>(actions).swap(actions);
+            } else {
+                decltype(actions){Action{}}.swap(actions);
+                responses.assign(nodes.size(), ResponseRow{});
+                held = retained;
+            }
+        }
+    }
     void reclaim(bool keep_responses = true) {
         decltype(responses){}.swap(responses);
         decltype(leaf_ids){}.swap(leaf_ids);
@@ -724,56 +857,8 @@ class Bank {
         // Child actions precede parents. Preserve a complete marked response
         // only when its source, output and every marked child are live.
         if (keep_responses) {
-            std::vector<Id> remap(actions.size(), 0);
-            Id next_id = 1;
-            const auto retain_limit = retained + ((cap - retained) / 2);
-            for (Id port_i = 1; port_i < actions.size(); ++port_i) {
-                Action port_a = actions[port_i];
-                if ((relocation[port_a.source] == 0U) ||
-                    (relocation[port_a.output] == 0U) ||
-                    ((port_a.left != 0U) && (remap[port_a.left] == 0U)) ||
-                    ((port_a.right != 0U) && (remap[port_a.right] == 0U))) {
-                    continue;
-                }
-                if (held + 640 > retain_limit ||
-                    held + 640 + old_action_bytes + remap_bytes +
-                            (relocation.size() * sizeof(Id)) >
-                        cap) {
-                    break;
-                }
-                port_a.source = relocation[port_a.source];
-                port_a.output = relocation[port_a.output];
-                port_a.left = remap[port_a.left];
-                port_a.right = remap[port_a.right];
-                charge(640);
-                remap[port_i] = next_id;
-                actions[next_id] = port_a;
-                responses[port_a.source].set(port_a.slot, next_id++);
-                ++work.retained_actions;
-                work.peak_bytes = std::max(
-                    work.peak_bytes, held + old_action_bytes + remap_bytes +
-                                         (relocation.size() * sizeof(Id)));
-            }
-            actions.resize(next_id);
-            // Capacity is retained by vector::resize. Account for it while
-            // constructing the compact vector, or keep the original storage
-            // charged (rather than claiming that it has been freed).
-            if (actions.capacity() * sizeof(Action) > 320U * actions.size()) {
-                if (held + old_action_bytes + remap_bytes +
-                        (relocation.size() * sizeof(Id)) +
-                        (actions.size() * sizeof(Action)) <=
-                    cap) {
-                    work.peak_bytes = std::max(
-                        work.peak_bytes, held + old_action_bytes + remap_bytes +
-                                             (relocation.size() * sizeof(Id)) +
-                                             (actions.size() * sizeof(Action)));
-                    std::vector<Action>(actions).swap(actions);
-                } else {
-                    decltype(actions){Action{}}.swap(actions);
-                    responses.assign(nodes.size(), ResponseRow{});
-                    held = retained;
-                }
-            }
+            retain_actions(relocation,
+                           {retained, old_action_bytes, remap_bytes});
         }
         decltype(relocation){}.swap(relocation);
         work.peak_bytes = std::max(work.peak_bytes, held);
@@ -781,7 +866,7 @@ class Bank {
             const Node &port_n = nodes[id];
             if (port_n.left != 0U) {
                 join_ids.emplace(std::pair{port_n.left, port_n.right}, id);
-            } else if (port_n.size > 64) {
+            } else if (port_n.size > frontier_constant_word_bits_i) {
                 constant_ids.emplace(
                     std::pair{port_n.size, unsigned(port_n.uniform)}, id);
             } else {

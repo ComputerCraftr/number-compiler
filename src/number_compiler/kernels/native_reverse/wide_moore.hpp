@@ -12,6 +12,10 @@
 namespace causal_add::wide::moore {
 using U = std::uint64_t;
 using ID = std::uint8_t;
+constexpr U decimal_max = 9;
+constexpr int lane_bits = bitplane_word::bits_per_byte;
+constexpr int max_lanes = bitplane_word::bytes_per_word;
+constexpr int highest_bit = bitplane_word::word_bits - 1;
 constexpr U ones(int lanes) {
     return bitplane_word::byte_lane_ones(static_cast<unsigned>(lanes));
 }
@@ -26,12 +30,12 @@ constexpr int exit(int lanes, ID id, int inlet) {
 }
 constexpr U defect(int lanes, ID id) {
     if (transmits(lanes, id)) {
-        return U(0) - (9 * ones(lanes));
+        return U(0) - (decimal_max * ones(lanes));
     }
     int last = lanes - 1 - (id / 2);
-    U bit = U(1) << static_cast<unsigned>(8 * last);
+    U bit = U(1) << static_cast<unsigned>(lane_bits * last);
     U tail = ones(lanes) & ~(bit | (bit - 1));
-    return bit - (9 * tail);
+    return bit - (decimal_max * tail);
 }
 // Reset polarity changes only the exit function, not the Laurent delta.
 // Store each of the n+1 distinct interval corrections once. A triangular
@@ -40,8 +44,8 @@ constexpr unsigned offset(int lanes) {
     return unsigned(lanes * (lanes + 1) / 2);
 }
 constexpr auto compile() {
-    std::array<U, 45> table{};
-    for (int length = 0; length <= 8; ++length) {
+    std::array<U, offset(max_lanes + 1)> table{};
+    for (int length = 0; length <= max_lanes; ++length) {
         for (int terminal_columns = 0; terminal_columns <= length;
              ++terminal_columns) {
             table[offset(length) + static_cast<unsigned>(terminal_columns)] =
@@ -51,11 +55,17 @@ constexpr auto compile() {
     return table;
 }
 inline constexpr auto deltas = compile();
-inline ID from_banks(U reset, U generate, int lanes) {
+struct Banks {
+    U reset;
+    U generate;
+};
+inline ID from_banks(Banks banks, int lanes) {
+    const auto [reset, generate] = banks;
     if (reset == 0U) {
         return identity(lanes);
     }
-    int tail = lanes - 1 - ((63 - std::countl_zero(reset)) / 8);
+    int tail =
+        lanes - 1 - ((highest_bit - std::countl_zero(reset)) / lane_bits);
     return ID((2 * tail) +
               static_cast<int>((generate & (reset & (~reset + 1))) != 0));
 }

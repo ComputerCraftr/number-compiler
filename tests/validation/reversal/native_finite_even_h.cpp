@@ -7,6 +7,14 @@
 #include <utility>
 #include <vector>
 
+constexpr unsigned pair_limit = 8;
+constexpr int seed_limit = 1000;
+constexpr int rejection_radix = 6;
+struct Product {
+    int radix;
+    int multiplier;
+};
+
 namespace {
 using Digits = std::vector<int>;
 void trim(Digits &digits) {
@@ -22,7 +30,8 @@ Digits number(int value, int radix) {
     } while (value != 0);
     return digits;
 }
-Digits multiply(Digits digits, int radix, int multiplier) {
+Digits multiply(Digits digits, Product product) {
+    const auto [radix, multiplier] = product;
     int carry = 0;
     for (int &digit : digits) {
         const int total = (digit * multiplier) + carry;
@@ -39,7 +48,7 @@ Digits multiply(Digits digits, int radix, int multiplier) {
 Digits physical(Digits digits, int radix, int multiplier) {
     std::reverse(digits.begin(), digits.end());
     trim(digits);
-    return multiply(std::move(digits), radix, multiplier);
+    return multiply(std::move(digits), {radix, multiplier});
 }
 std::string pack(Digits digits, int radix) {
     std::string cells;
@@ -66,11 +75,11 @@ void check_seed(int seed, int radix, int multiplier) {
     trim(chart);
     const std::string packed = pack(chart, radix);
     Digits literal = physical(source, radix, multiplier);
-    for (std::size_t pairs = 0; pairs <= 8; ++pairs) {
+    for (std::size_t pairs = 0; pairs <= pair_limit; ++pairs) {
         const auto result = reflected_multiply::finite_even_h_batch(
             packed, radix, multiplier, pairs);
         assert(result.completed == pairs);
-        assert(multiply(unpack(result.cells, radix), radix, multiplier) ==
+        assert(multiply(unpack(result.cells, radix), {radix, multiplier}) ==
                literal);
         literal =
             physical(physical(literal, radix, multiplier), radix, multiplier);
@@ -80,14 +89,15 @@ void check_seed(int seed, int radix, int multiplier) {
 int main() try {
     for (const auto &[radix, multiplier] :
          {std::pair{6, 2}, std::pair{6, 3}, std::pair{14, 2}}) {
-        for (int seed = 1; seed <= 1000; ++seed) {
+        for (int seed = 1; seed <= seed_limit; ++seed) {
             check_seed(seed, radix, multiplier);
         }
     }
     for (const auto &bad : {std::string(), std::string(1, '\0')}) {
         bool refused = false;
         try {
-            (void)reflected_multiply::finite_even_h_batch(bad, 6, 2, 1);
+            (void)reflected_multiply::finite_even_h_batch(bad, rejection_radix,
+                                                          2, 1);
         } catch (const std::invalid_argument &) {
             refused = true;
         }

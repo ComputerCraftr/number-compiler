@@ -4,6 +4,7 @@
 #include "fractional_batch.hpp"
 #include "lucas_carry.hpp"
 #include "pow5_faces.hpp"
+#include "temporal_mod25.hpp"
 #ifdef __SIZEOF_INT128__
 #include "lucas_separator.hpp"
 #include "mahler_range.hpp"
@@ -18,12 +19,50 @@
 #endif
 
 namespace {
+constexpr int pow5_multiplier = 5;
+constexpr int settled_suffix_digits = 6;
+constexpr int settled_minimum_width = 7;
+constexpr int neon_max_width = 9;
+constexpr int decimal_radix = 10;
+constexpr int max_input_digits = 16;
+constexpr int vector_batch_lanes = 16;
+constexpr int settled_phase_count = 16;
+constexpr int settled_maximum_width = 18;
+constexpr int decimal_place_count = 19;
+constexpr int spatial_digit_capacity = 20;
+constexpr int lucas_stream_depth = 23;
+constexpr int modulus_twenty_five = 25;
+constexpr int indexed_minimum_width = 28;
+constexpr int indexed_maximum_width = 32;
+constexpr int spatial_packed_capacity = 48;
+constexpr int settled_phase_modulus = 64;
+constexpr int lucas_separator_lanes = 64;
+constexpr int decimal_pair_radix = 100;
+constexpr int carry_pair_radix = 200;
+constexpr int successor_table_size = 500;
+constexpr int decimal_chunk_radix = 1000;
+constexpr int physical_frontier_capacity = 1366;
+constexpr int initial_work_charge = 2366;
+constexpr int row_count_limit = 4096;
+constexpr int settled_suffix_factor = 15625;
+constexpr int maximum_tile_work = 1000000;
+constexpr int settled_suffix_modulus = 1000000;
+constexpr int response_record_bytes = 10;
+constexpr unsigned long long settled_source_limit = 999999999999999999ULL;
+
 struct SmallMatrix {
     std::uint16_t a, b, c, d;
 };
-constexpr SmallMatrix word_action(unsigned value, unsigned start = 10) {
-    unsigned matrix_00 = 1, matrix_01 = 0, matrix_10 = 0, matrix_11 = 1;
-    for (unsigned place = start; place != 0U; place /= 10) {
+struct DecimalPlace {
+    unsigned value;
+};
+constexpr SmallMatrix word_action(unsigned value,
+                                  DecimalPlace start = {decimal_radix}) {
+    unsigned matrix_00 = 1;
+    unsigned matrix_01 = 0;
+    unsigned matrix_10 = 0;
+    unsigned matrix_11 = 1;
+    for (unsigned place = start.value; place != 0U; place /= decimal_radix) {
         const unsigned digit = value / place;
         value %= place;
         const unsigned next_a = (matrix_00 * (digit + 1)) + matrix_01;
@@ -41,7 +80,7 @@ constexpr SmallMatrix word_action(unsigned value, unsigned start = 10) {
     };
 }
 constexpr auto make_alphabet() {
-    std::array<SmallMatrix, 100> words{};
+    std::array<SmallMatrix, decimal_pair_radix> words{};
     for (unsigned index = 0; index < words.size(); ++index) {
         words[index] = word_action(index);
     }
@@ -49,9 +88,14 @@ constexpr auto make_alphabet() {
 }
 constexpr auto alphabet = make_alphabet();
 
-void append_word(std::uint64_t &matrix_00, std::uint64_t &matrix_01,
-                 std::uint64_t &matrix_10, std::uint64_t &matrix_11,
-                 SmallMatrix word) {
+struct MatrixReferences {
+    std::uint64_t &matrix_00;
+    std::uint64_t &matrix_01;
+    std::uint64_t &matrix_10;
+    std::uint64_t &matrix_11;
+};
+void append_word(MatrixReferences matrix, SmallMatrix word) {
+    auto &[matrix_00, matrix_01, matrix_10, matrix_11] = matrix;
     const auto next_a = (matrix_00 * word.a) + (matrix_01 * word.c);
     const auto next_b = (matrix_00 * word.b) + (matrix_01 * word.d);
     const auto next_c = (matrix_10 * word.a) + (matrix_11 * word.c);
@@ -65,10 +109,17 @@ void append_word(std::uint64_t &matrix_00, std::uint64_t &matrix_01,
 // From x = 200h+r and inlet i<5, 5x+i = 1000h+(5r+i).
 // The outlet is known at the parent. Only r and the actual lower inlet
 // affect the three-digit successor and its MSD-first matrix.
-SmallMatrix join_mod(SmallMatrix left, SmallMatrix right, unsigned mod) {
-    std::uint64_t matrix_00 = left.a, matrix_01 = left.b, matrix_10 = left.c,
-                  matrix_11 = left.d;
-    append_word(matrix_00, matrix_01, matrix_10, matrix_11, right);
+struct OrderedSmallMatrices {
+    SmallMatrix left;
+    SmallMatrix right;
+};
+SmallMatrix join_mod(OrderedSmallMatrices pair, unsigned mod) {
+    const auto [left, right] = pair;
+    std::uint64_t matrix_00 = left.a;
+    std::uint64_t matrix_01 = left.b;
+    std::uint64_t matrix_10 = left.c;
+    std::uint64_t matrix_11 = left.d;
+    append_word({matrix_00, matrix_01, matrix_10, matrix_11}, right);
     return {
         std::uint16_t(matrix_00 % mod),
         std::uint16_t(matrix_01 % mod),
@@ -80,120 +131,188 @@ SmallMatrix join_mod(SmallMatrix left, SmallMatrix right, unsigned mod) {
 // For 0 <= x <= 999, floor(328*x/65536) = floor(x/200):
 // even at x=999 the excess above x/200 is less than 1/200.
 // Align the preceding outlet across the 128-bit lane seam.
-__attribute__((target("avx2"))) static unsigned
+// Keep the reinterpretations inside the AVX2 function. A generic function
+// returning a 256-bit vector uses the baseline ABI on non-AVX targets.
+using SixteenLanes = std::uint16_t __attribute__((vector_size(32)));
+__attribute__((target("avx2"))) unsigned
 parent_keys(const std::uint16_t *word, unsigned inlet, std::uint16_t *keys) {
-    const auto x = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(word));
-    const auto high = _mm256_mulhi_epu16(x, _mm256_set1_epi16(328));
-    const auto prior =
-        _mm256_permute2x128_si256(_mm256_set1_epi16(inlet), high, 0x21);
+    const auto input =
+        _mm256_loadu_si256(reinterpret_cast<const __m256i *>(word));
+    const auto high = _mm256_mulhi_epu16(input, _mm256_set1_epi16(328));
+    const auto prior = _mm256_permute2x128_si256(
+        _mm256_set1_epi16(static_cast<short>(inlet)), high, 0x21);
     const auto low_in = _mm256_alignr_epi8(high, prior, 14);
-    const auto delta = _mm256_sub_epi16(low_in, high);
-    const auto index =
-        _mm256_add_epi16(x, _mm256_mullo_epi16(delta, _mm256_set1_epi16(200)));
+    const auto delta = __builtin_bit_cast(SixteenLanes, low_in) -
+                       __builtin_bit_cast(SixteenLanes, high);
+    const auto shifted =
+        _mm256_mullo_epi16(__builtin_bit_cast(__m256i, delta),
+                           _mm256_set1_epi16(carry_pair_radix));
+    const auto index = __builtin_bit_cast(
+        __m256i, __builtin_bit_cast(SixteenLanes, input) +
+                     __builtin_bit_cast(SixteenLanes, shifted));
     _mm256_storeu_si256(reinterpret_cast<__m256i *>(keys), index);
-    return _mm256_extract_epi16(high, 15);
+    return static_cast<unsigned>(_mm256_extract_epi16(high, 15));
 }
 #endif
-PyObject *complete_tiles(PyObject * /*unused*/, PyObject *args) {
-    PyObject *row_arg, *modulus_arg, *limit;
+struct TileOptions {
+    long rows;
+    long modulus;
+    long cap;
+    int vectorize;
+};
+bool parse_tile_options(PyObject *args, TileOptions &options) {
+    PyObject *row_arg;
+    PyObject *modulus_arg;
+    PyObject *limit;
     int vectorize = 0;
     if (PyArg_ParseTuple(args, "OOO|p", &row_arg, &modulus_arg, &limit,
                          &vectorize) == 0) {
-        return nullptr;
+        return false;
     }
     if (!PyLong_CheckExact(row_arg) || !PyLong_CheckExact(modulus_arg) ||
         !PyLong_CheckExact(limit)) {
         PyErr_SetString(PyExc_TypeError, "integer tile geometry required");
-        return nullptr;
+        return false;
     }
-    long rows = PyLong_AsLong(row_arg), modulus = PyLong_AsLong(modulus_arg),
-         cap = PyLong_AsLong(limit);
+    long rows = PyLong_AsLong(row_arg);
+    long modulus = PyLong_AsLong(modulus_arg);
+    long cap = PyLong_AsLong(limit);
     if (PyErr_Occurred() != nullptr) {
-        return nullptr;
+        return false;
     }
-    if (rows < 1 || rows > 4096 || (modulus != 5 && modulus != 25) || cap < 0 ||
-        cap > 1000000) {
+    if (rows < 1 || rows > row_count_limit ||
+        (modulus != pow5_multiplier && modulus != modulus_twenty_five) ||
+        cap < 0 || cap > maximum_tile_work) {
         PyErr_SetString(PyExc_ValueError, "invalid ordered source or budget");
+        return false;
+    }
+    options = {rows, modulus, cap, vectorize};
+    return true;
+}
+struct TileResponse {
+    SmallMatrix product;
+    std::uint16_t digits;
+};
+static_assert(sizeof(TileResponse) == response_record_bytes);
+struct TileRun {
+    std::uint16_t *word;
+    TileResponse *table;
+    unsigned &offset;
+    long &work;
+    long cap;
+    unsigned &misses;
+    unsigned &tiles;
+    unsigned modulus;
+    SmallMatrix &acc;
+};
+bool consume_tile_batch(TileRun run, const std::uint16_t *keys,
+                        unsigned count) {
+    for (unsigned lane = 0; lane < count; ++lane, ++run.offset) {
+        run.work += 2;
+        if (run.work > run.cap) {
+            return false;
+        }
+        const unsigned key = keys[lane];
+        auto &action = run.table[key];
+        if (action.product.a == 0U) {
+            run.work += 3;
+            if (run.work > run.cap) {
+                return false;
+            }
+            ++run.misses;
+            action.digits =
+                std::uint16_t((pow5_multiplier * (key % carry_pair_radix)) +
+                              (key / carry_pair_radix));
+            action.product = word_action(action.digits, {decimal_pair_radix});
+        }
+        run.word[run.offset] = action.digits;
+        run.acc = join_mod({action.product, run.acc}, run.modulus);
+        ++run.tiles;
+    }
+    return true;
+}
+PyObject *complete_tiles(PyObject * /*unused*/, PyObject *args) {
+    TileOptions options{};
+    if (!parse_tile_options(args, options)) {
         return nullptr;
     }
-    if (cap < 2366) {
+    const long rows = options.rows;
+    const long modulus = options.modulus;
+    const long cap = options.cap;
+    if (cap < initial_work_charge) {
         Py_RETURN_NONE;
     }
     // One in-place physical frontier. 5^n < 10^n, so 1366 slots suffice.
-    std::uint16_t word[1366];
-    struct Response {
-        SmallMatrix product;
-        std::uint16_t digits;
-    };
-    static_assert(sizeof(Response) == 10);
-    Response table[1000]{};
+    std::uint16_t word[physical_frontier_capacity];
+    TileResponse table[decimal_chunk_radix]{};
     constexpr SmallMatrix one{1, 0, 0, 1};
     SmallMatrix total = one;
     word[0] = 1;
-    unsigned length = 1, misses = 0, tiles = 0, edges = 0, batches = 0;
+    unsigned length = 1;
+    unsigned misses = 0;
+    unsigned tiles = 0;
+    unsigned edges = 0;
+    unsigned batches = 0;
 #if defined(NC_CF_VECTOR_SEPARATOR) && defined(__x86_64__)
-    vectorize = vectorize && __builtin_cpu_supports("avx2");
+    const bool vectorize =
+        options.vectorize != 0 && __builtin_cpu_supports("avx2");
 #endif
-    long work = 2366;
+    long work = initial_work_charge;
     for (long row = 0; row < rows; ++row) {
         SmallMatrix acc = one;
         unsigned carry = 0;
         for (unsigned offset = 0; offset + 1 < length;) {
             unsigned count = 1;
-            std::uint16_t keys[16];
+            std::uint16_t keys[vector_batch_lanes];
 #if defined(NC_CF_VECTOR_SEPARATOR) && defined(__x86_64__)
-            if (vectorize && length - offset > 16) {
-                count = 16;
-                if (work + 32 > cap)
+            if (vectorize && length - offset > vector_batch_lanes) {
+                count = vector_batch_lanes;
+                if (work + (2L * vector_batch_lanes) > cap) {
                     Py_RETURN_NONE;
+                }
                 carry = parent_keys(word + offset, carry, keys);
                 ++batches;
             } else
 #endif
             {
-                keys[0] = std::uint16_t((word[offset] % 200) + (200 * carry));
-                carry = word[offset] / 200;
+                keys[0] = std::uint16_t((word[offset] % carry_pair_radix) +
+                                        (carry_pair_radix * carry));
+                carry = word[offset] / carry_pair_radix;
             }
-            for (unsigned lane = 0; lane < count; ++lane, ++offset) {
-                work += 2;
-                if (work > cap) {
-                    Py_RETURN_NONE;
-                }
-                const unsigned key = keys[lane];
-                auto &action = table[key];
-                if (action.product.a == 0U) {
-                    work += 3;
-                    if (work > cap) {
-                        Py_RETURN_NONE;
-                    }
-                    ++misses;
-                    action.digits =
-                        std::uint16_t((5 * (key % 200)) + (key / 200));
-                    action.product = word_action(action.digits, 100);
-                }
-                word[offset] = action.digits;
-                acc = join_mod(action.product, acc, unsigned(modulus));
-                ++tiles;
+            if (!consume_tile_batch(
+                    {
+                        word,
+                        table,
+                        offset,
+                        work,
+                        cap,
+                        misses,
+                        tiles,
+                        unsigned(modulus),
+                        acc,
+                    },
+                    keys, count)) {
+                Py_RETURN_NONE;
             }
         }
         // The only variable-width fringe is the unpadded leading block.
-        unsigned top = (5 * word[length - 1]) + carry;
-        unsigned width = 1 + static_cast<unsigned>(top >= 10) +
-                         static_cast<unsigned>(top >= 100) +
-                         static_cast<unsigned>(top >= 1000);
+        unsigned top = (pow5_multiplier * word[length - 1]) + carry;
+        unsigned width = 1 + static_cast<unsigned>(top >= decimal_radix) +
+                         static_cast<unsigned>(top >= decimal_pair_radix) +
+                         static_cast<unsigned>(top >= decimal_chunk_radix);
         work += width + 2;
         if (work > cap) {
             Py_RETURN_NONE;
         }
         edges += width;
-        word[length - 1] = top % 1000;
-        if (top >= 1000) {
-            word[length++] = std::uint16_t(top / 1000);
+        word[length - 1] = top % decimal_chunk_radix;
+        if (top >= decimal_chunk_radix) {
+            word[length++] = std::uint16_t(top / decimal_chunk_radix);
         }
         constexpr std::array<unsigned, 4> places{1, 10, 100, 1000};
-        acc = join_mod(word_action(top, places[width - 1]), acc,
+        acc = join_mod({word_action(top, {places[width - 1]}), acc},
                        unsigned(modulus));
-        total = join_mod(total, acc, unsigned(modulus));
+        total = join_mod({total, acc}, unsigned(modulus));
     }
     return Py_BuildValue("(IIIIIIIII)", unsigned(total.a), unsigned(total.b),
                          unsigned(total.c), unsigned(total.d), tiles, misses,
@@ -225,16 +344,16 @@ bool parse_word(PyObject *args, DecimalWord &input) {
     if (PyErr_Occurred() != nullptr) {
         return false;
     }
-    if (input.width == 0 || input.width > 16) {
+    if (input.width == 0 || input.width > max_input_digits) {
         PyErr_SetString(PyExc_ValueError,
                         "ordered digit width outside native range");
         return false;
     }
 
     for (unsigned long index = 1; index < input.width; ++index) {
-        input.place *= 10;
+        input.place *= decimal_radix;
     }
-    if (input.value / input.place >= 10) {
+    if (input.value / input.place >= decimal_radix) {
         PyErr_SetString(PyExc_ValueError, "ordered source exceeds digit width");
         return false;
     }
@@ -249,9 +368,13 @@ PyObject *ordered_product(PyObject * /*unused*/, PyObject *args) {
     auto [value, width, place] = input;
     // Every coefficient is at most 10, so each entry is bounded by 11^16
     // and fits in uint64_t throughout the admitted 16-digit product.
-    std::uint64_t matrix_00 = 1, matrix_01 = 0, matrix_10 = 0, matrix_11 = 1;
+    std::uint64_t matrix_00 = 1;
+    std::uint64_t matrix_01 = 0;
+    std::uint64_t matrix_10 = 0;
+    std::uint64_t matrix_11 = 1;
     const auto leading = width % 2;
-    for (unsigned long index = 0; index < leading; ++index, place /= 10) {
+    for (unsigned long index = 0; index < leading;
+         ++index, place /= decimal_radix) {
         const auto digit = value / place;
         value %= place;
         const auto next_a = (matrix_00 * (digit + 1)) + matrix_01;
@@ -262,7 +385,7 @@ PyObject *ordered_product(PyObject * /*unused*/, PyObject *args) {
         matrix_10 = next_c;
     }
 #ifdef __ARM_NEON
-    if (width <= 9) {
+    if (width <= neon_max_width) {
         // The two lanes are the upper and lower rows of each column.
         // Every entry is at most 11^9, so uint32 lanes are exact here.
         const std::uint32_t first[] = {
@@ -286,7 +409,7 @@ PyObject *ordered_product(PyObject * /*unused*/, PyObject *args) {
                 vmla_n_u32(vmul_n_u32(column0, word.b), column1, word.d);
             column0 = next0;
             column1 = next1;
-            place /= 100;
+            place /= decimal_pair_radix;
         }
         matrix_00 = vget_lane_u32(column0, 0);
         matrix_10 = vget_lane_u32(column0, 1);
@@ -298,9 +421,9 @@ PyObject *ordered_product(PyObject * /*unused*/, PyObject *args) {
         const auto lower = place / 10;
         const auto index = static_cast<std::size_t>(value / lower);
         value %= lower;
-        append_word(matrix_00, matrix_01, matrix_10, matrix_11,
+        append_word({matrix_00, matrix_01, matrix_10, matrix_11},
                     alphabet[index]);
-        place /= 100;
+        place /= decimal_pair_radix;
     }
     return Py_BuildValue("(KKKK)", static_cast<unsigned long long>(matrix_00),
                          static_cast<unsigned long long>(matrix_01),
@@ -314,22 +437,24 @@ PyObject *ordered_product(PyObject * /*unused*/, PyObject *args) {
 PyObject *spatial_ordered_tile(PyObject * /*unused*/, PyObject *args) {
     const char *source = nullptr;
     Py_ssize_t length = 0;
-    int width = 0, below = 0, span = 0;
+    int width = 0;
+    int below = 0;
+    int span = 0;
     if (PyArg_ParseTuple(args, "y#iii", &source, &length, &width, &below,
                          &span) == 0) {
         return nullptr;
     }
-    if (width < 1 || width > 16 || below < 0 || below > 4 || span < 1 ||
-        span > 4 || below > span || length != width + below) {
+    if (width < 1 || width > max_input_digits || below < 0 || below > 4 ||
+        span < 1 || span > 4 || below > span || length != width + below) {
         PyErr_SetString(PyExc_ValueError,
                         "spatial tile geometry outside native bounds");
         return nullptr;
     }
-    std::array<unsigned, 20> digits{};
+    std::array<unsigned, spatial_digit_capacity> digits{};
     for (int index = 0; index < length; ++index) {
         digits[static_cast<std::size_t>(index)] =
             static_cast<unsigned char>(source[index]);
-        if (digits[static_cast<std::size_t>(index)] > 9) {
+        if (digits[static_cast<std::size_t>(index)] > neon_max_width) {
             PyErr_SetString(PyExc_ValueError, "invalid decimal spatial inlet");
             return nullptr;
         }
@@ -343,17 +468,19 @@ PyObject *spatial_ordered_tile(PyObject * /*unused*/, PyObject *args) {
         for (int index = 0; index < length; ++index) {
             const unsigned product =
                 (5 * digits[static_cast<std::size_t>(index)]) + carry;
-            digits[static_cast<std::size_t>(index)] = product % 10;
-            carry = product / 10;
+            digits[static_cast<std::size_t>(index)] = product % decimal_radix;
+            carry = product / decimal_radix;
         }
-        std::array<char, 48> packed{};
+        std::array<char, spatial_packed_capacity> packed{};
         for (int index = 0; index < width; ++index) {
             packed[3U * static_cast<std::size_t>(index)] =
                 static_cast<char>(digits[static_cast<std::size_t>(below) +
                                          static_cast<std::size_t>(index)]);
         }
-        std::uint64_t matrix_00 = 1, matrix_01 = 0, matrix_10 = 0,
-                      matrix_11 = 1;
+        std::uint64_t matrix_00 = 1;
+        std::uint64_t matrix_01 = 0;
+        std::uint64_t matrix_10 = 0;
+        std::uint64_t matrix_11 = 1;
         int index = width - 1;
         if ((width % 2) != 0) {
             matrix_00 = digits[static_cast<std::size_t>(below) +
@@ -364,12 +491,12 @@ PyObject *spatial_ordered_tile(PyObject * /*unused*/, PyObject *args) {
             --index;
         }
         for (; index >= 1; index -= 2) {
-            append_word(
-                matrix_00, matrix_01, matrix_10, matrix_11,
-                alphabet[(10 * digits[static_cast<std::size_t>(below) +
-                                      static_cast<std::size_t>(index)]) +
-                         digits[static_cast<std::size_t>(below) +
-                                static_cast<std::size_t>(index - 1)]]);
+            append_word({matrix_00, matrix_01, matrix_10, matrix_11},
+                        alphabet[(decimal_radix *
+                                  digits[static_cast<std::size_t>(below) +
+                                         static_cast<std::size_t>(index)]) +
+                                 digits[static_cast<std::size_t>(below) +
+                                        static_cast<std::size_t>(index - 1)]]);
         }
         PyObject *row = Py_BuildValue(
             "(y#(KKKK))", packed.data(), 3 * static_cast<Py_ssize_t>(width),
@@ -413,7 +540,7 @@ PyObject *prefix_bank(DecimalWord input) {
     if (width % 2 != 0) {
         append((value / place) + 1);
         value %= place;
-        place /= 10;
+        place /= decimal_radix;
     }
     while (place != 0) {
         const auto lower = place / 10;
@@ -422,7 +549,7 @@ PyObject *prefix_bank(DecimalWord input) {
         append(pair.b);
         append(pair.c);
         value %= lower;
-        place /= 100;
+        place /= decimal_pair_radix;
     }
     return bank;
 }
@@ -450,19 +577,19 @@ struct Suffix {
     unsigned low, carry;
 };
 constexpr auto settled_phases() {
-    std::array<Suffix, 16> result{};
+    std::array<Suffix, settled_phase_count> result{};
     unsigned residue = 1;
     for (auto &phase : result) {
-        unsigned value = 15625 * residue;
+        unsigned value = settled_suffix_factor * residue;
         phase.low = value;
-        phase.carry = (5 * value) / 1000000;
+        phase.carry = (pow5_multiplier * value) / settled_suffix_modulus;
         Row row{1, 0, 0, 1};
         for (unsigned pair = 0; pair < 3; ++pair) {
-            row = prepend(alphabet[value % 100], row);
-            value /= 100;
+            row = prepend(alphabet[value % decimal_pair_radix], row);
+            value /= decimal_pair_radix;
         }
         phase.matrix = row;
-        residue = (5 * residue) % 64;
+        residue = (pow5_multiplier * residue) % settled_phase_modulus;
     }
     return result;
 }
@@ -472,9 +599,12 @@ struct CarryWord {
     unsigned carry;
 };
 constexpr auto successor_words() {
-    std::array<CarryWord, 500> result{};
+    std::array<CarryWord, successor_table_size> result{};
     for (unsigned input = 0; input < result.size(); ++input) {
-        result[input] = {alphabet[input % 100], input / 100};
+        result[input] = {
+            alphabet[input % decimal_pair_radix],
+            input / decimal_pair_radix,
+        };
     }
     return result;
 }
@@ -496,13 +626,20 @@ struct PairedRows {
     Row old_row, next_row;
     unsigned carry;
 };
-PairedRows lower_rows(std::uint64_t head, unsigned width, unsigned phase) {
+struct LowerRequest {
+    std::uint64_t head;
+    unsigned width;
+    unsigned phase;
+};
+PairedRows lower_rows(LowerRequest request) {
+    auto [head, width, phase] = request;
     Row old_row = suffixes[phase].matrix;
-    Row next_row = suffixes[(phase + 1) % 16].matrix;
+    Row next_row = suffixes[(phase + 1) % settled_phase_count].matrix;
     unsigned carry = suffixes[phase].carry;
-    for (unsigned remaining = width - 6; remaining >= 2; remaining -= 2) {
+    for (unsigned remaining = width - settled_suffix_digits; remaining >= 2;
+         remaining -= 2) {
         const auto digits = static_cast<unsigned>(head % 100);
-        head /= 100;
+        head /= decimal_pair_radix;
         const auto response = successors[(5 * digits) + carry];
         old_row = prepend(alphabet[digits], old_row);
         next_row = prepend(response.matrix, next_row);
@@ -512,12 +649,17 @@ PairedRows lower_rows(std::uint64_t head, unsigned width, unsigned phase) {
         const auto digit = static_cast<unsigned>(head);
         const unsigned updated = (5 * digit) + carry;
         old_row = prepend(single(digit), old_row);
-        next_row = prepend(single(updated % 10), next_row);
-        carry = updated / 10;
+        next_row = prepend(single(updated % decimal_radix), next_row);
+        carry = updated / decimal_radix;
     }
     return {old_row, next_row, carry};
 }
-PyObject *join_rows(Row old_row, Row next_row) {
+struct OrderedRows {
+    Row old_row;
+    Row next_row;
+};
+PyObject *join_rows(OrderedRows pair) {
+    const auto &[old_row, next_row] = pair;
     const auto [left00, left01, left10, left11] = old_row;
     const auto [right00, right01, right10, right11] = next_row;
     return Py_BuildValue(
@@ -526,9 +668,15 @@ PyObject *join_rows(Row old_row, Row next_row) {
         integer((Wide{left10} * right00) + (Wide{left11} * right10)),
         integer((Wide{left10} * right01) + (Wide{left11} * right11)));
 }
-PyObject *pair_action(std::uint64_t head, unsigned width, unsigned phase,
-                      unsigned next_width) {
-    auto [old_row, next_row, carry] = lower_rows(head, width, phase);
+struct PairRequest {
+    std::uint64_t head;
+    unsigned width;
+    unsigned phase;
+    unsigned next_width;
+};
+PyObject *pair_action(PairRequest request) {
+    const auto [head, width, phase, next_width] = request;
+    auto [old_row, next_row, carry] = lower_rows({head, width, phase});
     if (width + static_cast<unsigned>(carry != 0) != next_width) {
         PyErr_SetString(PyExc_ValueError,
                         "successor width disagrees with carry");
@@ -537,11 +685,12 @@ PyObject *pair_action(std::uint64_t head, unsigned width, unsigned phase,
     if (carry != 0) {
         next_row = prepend(single(carry), next_row);
     }
-    return join_rows(old_row, next_row);
+    return join_rows({old_row, next_row});
 }
 PyObject *settled_four(PyObject * /*unused*/, PyObject *args) {
-    PyObject *source_object = nullptr, *widths = nullptr,
-             *phase_object = nullptr;
+    PyObject *source_object = nullptr;
+    PyObject *widths = nullptr;
+    PyObject *phase_object = nullptr;
     if (PyArg_ParseTuple(args, "OOO", &source_object, &widths, &phase_object) ==
         0) {
         return nullptr;
@@ -557,18 +706,18 @@ PyObject *settled_four(PyObject * /*unused*/, PyObject *args) {
     if (PyErr_Occurred() != nullptr) {
         return nullptr;
     }
-    if (phase >= 16 || source > 999999999999999999ULL) {
+    if (phase >= settled_phase_count || source > settled_source_limit) {
         PyErr_SetString(PyExc_ValueError,
                         "settled source or phase outside its bound");
         return nullptr;
     }
     std::array<unsigned, 4> sizes{};
     std::uint64_t value = source;
-    std::uint64_t place = 1000000;
-    unsigned width = 7;
+    std::uint64_t place = settled_suffix_modulus;
+    unsigned width = settled_minimum_width;
     for (unsigned index = 0; index < sizes.size(); ++index) {
-        while (value / place >= 10) {
-            place *= 10;
+        while (value / place >= decimal_radix) {
+            place *= decimal_radix;
             ++width;
         }
         auto *item = PyTuple_GetItem(widths, index);
@@ -580,23 +729,32 @@ PyObject *settled_four(PyObject * /*unused*/, PyObject *args) {
         if (PyErr_Occurred() != nullptr) {
             return nullptr;
         }
-        if (width != stated || width > 18 || value < 1000000 ||
-            (index == 0 && value % 1000000 != suffixes[phase].low)) {
+        if (width != stated || width > settled_maximum_width ||
+            value < settled_suffix_modulus ||
+            (index == 0 &&
+             value % settled_suffix_modulus != suffixes[phase].low)) {
             Py_RETURN_NONE;
         }
         sizes[index] = width;
         if (index < 3) {
-            value *= 5;
+            value *= pow5_multiplier;
         }
     }
-    PyObject *first = pair_action(source / 1000000, sizes[0],
-                                  static_cast<unsigned>(phase), sizes[1]);
+    PyObject *first = pair_action({
+        source / settled_suffix_modulus,
+        sizes[0],
+        static_cast<unsigned>(phase),
+        sizes[1],
+    });
     if (first == nullptr) {
         return nullptr;
     }
-    PyObject *second =
-        pair_action(25 * source / 1000000, sizes[2],
-                    static_cast<unsigned>((phase + 2) % 16), sizes[3]);
+    PyObject *second = pair_action({
+        modulus_twenty_five * source / settled_suffix_modulus,
+        sizes[2],
+        static_cast<unsigned>((phase + 2) % settled_phase_count),
+        sizes[3],
+    });
     if (second == nullptr) {
         Py_DECREF(first);
         return nullptr;
@@ -605,10 +763,10 @@ PyObject *settled_four(PyObject * /*unused*/, PyObject *args) {
 }
 
 constexpr auto decimal_places() {
-    std::array<std::uint64_t, 19> places{};
+    std::array<std::uint64_t, decimal_place_count> places{};
     places[0] = 1;
     for (std::size_t index = 1; index < places.size(); ++index) {
-        places[index] = 10 * places[index - 1];
+        places[index] = decimal_radix * places[index - 1];
     }
     return places;
 }
@@ -617,8 +775,11 @@ constexpr auto places = decimal_places();
 // The ledger has already admitted the indexed successor prefix. Split both
 // rows at its lower edge. Only the successor's upper word needs a prefix bank.
 PyObject *indexed_pair(PyObject * /*unused*/, PyObject *args) {
-    PyObject *high_obj = nullptr, *low_obj = nullptr, *width_obj = nullptr,
-             *next_obj = nullptr, *phase_obj = nullptr;
+    PyObject *high_obj = nullptr;
+    PyObject *low_obj = nullptr;
+    PyObject *width_obj = nullptr;
+    PyObject *next_obj = nullptr;
+    PyObject *phase_obj = nullptr;
     if (PyArg_ParseTuple(args, "OOOOO", &high_obj, &low_obj, &width_obj,
                          &next_obj, &phase_obj) == 0) {
         return nullptr;
@@ -638,8 +799,8 @@ PyObject *indexed_pair(PyObject * /*unused*/, PyObject *args) {
     if (PyErr_Occurred() != nullptr) {
         return nullptr;
     }
-    if (next < 28 || next > 32 || width > next || width + 1 < next ||
-        phase >= 16) {
+    if (next < indexed_minimum_width || next > indexed_maximum_width ||
+        width > next || width + 1 < next || phase >= settled_phase_count) {
         PyErr_SetString(PyExc_ValueError,
                         "indexed pair outside the admitted geometry");
         return nullptr;
@@ -648,11 +809,12 @@ PyObject *indexed_pair(PyObject * /*unused*/, PyObject *args) {
     const unsigned lower = static_cast<unsigned>(next) - indexed;
     const unsigned upper = static_cast<unsigned>(width) - lower;
     if (high < places[upper - 1] || high >= places[upper] ||
-        low >= places[lower] || low % 1000000 != suffixes[phase].low) {
+        low >= places[lower] ||
+        low % settled_suffix_modulus != suffixes[phase].low) {
         Py_RETURN_NONE;
     }
-    auto [lower_old, lower_next, carry] =
-        lower_rows(low / 1000000, lower, static_cast<unsigned>(phase));
+    auto [lower_old, lower_next, carry] = lower_rows(
+        {low / settled_suffix_modulus, lower, static_cast<unsigned>(phase)});
     const auto next_high = (5 * high) + carry;
     if (next_high < places[indexed - 1] || next_high >= places[indexed]) {
         Py_RETURN_NONE;
@@ -667,136 +829,19 @@ PyObject *indexed_pair(PyObject * /*unused*/, PyObject *args) {
     Row upper_old{1, 0, 0, 1};
     auto digits = high;
     for (unsigned remaining = upper; remaining >= 2; remaining -= 2) {
-        upper_old = prepend(alphabet[digits % 100], upper_old);
-        digits /= 100;
+        upper_old = prepend(alphabet[digits % decimal_pair_radix], upper_old);
+        digits /= decimal_pair_radix;
     }
     if (upper % 2 != 0) {
         upper_old = prepend(single(static_cast<unsigned>(digits)), upper_old);
     }
-    return Py_BuildValue("(NNN)", join_rows(upper_old, lower_old),
-                         join_rows(upper_next, lower_next), bank);
+    return Py_BuildValue("(NNN)", join_rows({upper_old, lower_old}),
+                         join_rows({upper_next, lower_next}), bank);
 }
 #endif
 
-// Fixed-ring settled half-sheet terminal. The Python owner authenticates
-// the exponent/cut and admits the complete tile before native dispatch.
-using TemporalMatrix = std::array<unsigned, 4>;
-using TemporalJet = std::array<int, 3>;
-
-TemporalMatrix temporal_join(TemporalMatrix left, TemporalMatrix right) {
-    return {
-        ((left[0] * right[0]) + (left[1] * right[2])) % 25,
-        ((left[0] * right[1]) + (left[1] * right[3])) % 25,
-        ((left[2] * right[0]) + (left[3] * right[2])) % 25,
-        ((left[2] * right[1]) + (left[3] * right[3])) % 25,
-    };
-}
-
-int residue5(int value) { return ((value % 5) + 5) % 5; }
-
-TemporalMatrix temporal_change(TemporalMatrix matrix, TemporalJet jet) {
-    return temporal_join(
-        {
-            static_cast<unsigned>((26 + (5 * jet[0])) % 25),
-            static_cast<unsigned>(5 * jet[1]),
-            static_cast<unsigned>(5 * jet[2]),
-            static_cast<unsigned>((26 - (5 * jet[0])) % 25),
-        },
-        matrix);
-}
-
 PyObject *settled_mod25_period(PyObject * /*unused*/, PyObject *args) {
-    PyObject *source_object = nullptr;
-    PyObject *cut_object = nullptr;
-    PyObject *width_object = nullptr;
-    PyObject *prefix_object = nullptr;
-    if (PyArg_ParseTuple(args, "OOOO", &source_object, &cut_object,
-                         &width_object, &prefix_object) == 0) {
-        return nullptr;
-    }
-    if (!PyLong_CheckExact(source_object) || !PyLong_CheckExact(cut_object) ||
-        !PyLong_CheckExact(width_object) || !PyLong_CheckExact(prefix_object)) {
-        PyErr_SetString(PyExc_TypeError,
-                        "temporal tile requires exact integers");
-        return nullptr;
-    }
-    auto residue = PyLong_AsUnsignedLongLong(source_object);
-    const auto cut = PyLong_AsUnsignedLong(cut_object);
-    const auto width = PyLong_AsUnsignedLong(width_object);
-    const auto prefix_rows = PyLong_AsUnsignedLong(prefix_object);
-    if (PyErr_Occurred() != nullptr) {
-        return nullptr;
-    }
-    if (cut < 4 || cut > 18 || width == 0 || width > cut ||
-        prefix_rows > (1U << (cut - 2))) {
-        PyErr_SetString(PyExc_ValueError, "invalid settled temporal tile");
-        return nullptr;
-    }
-    std::array<std::uint64_t, 19> local_places{};
-    local_places[0] = 1;
-    std::uint64_t five_power = 1;
-    for (unsigned index = 1; index <= cut; ++index) {
-        local_places[index] = 10 * local_places[index - 1];
-        five_power *= 5;
-    }
-    const auto radix = local_places[cut];
-    if (residue >= radix || residue % five_power != 0 ||
-        (residue / five_power) % 4 != 1) {
-        PyErr_SetString(PyExc_ValueError, "unsettled temporal residue");
-        return nullptr;
-    }
-    const auto half = 1U << (cut - 3);
-    const auto target = prefix_rows <= half ? prefix_rows : prefix_rows - half;
-    TemporalMatrix full{1, 0, 0, 1}, prefix = full;
-    TemporalJet jet{0, 0, 0}, prefix_jet = jet;
-    int determinant = 1;
-    for (unsigned row = 0; row < half; ++row) {
-        if (row == target) {
-            prefix = full;
-            prefix_jet = jet;
-        }
-        const int sign = residue / local_places[cut - 1] < 5 ? 1 : -1;
-        const int entry_00 = static_cast<int>(full[0]),
-                  entry_10 = static_cast<int>(full[2]);
-        const int weight = sign * determinant;
-        jet = {
-            residue5(jet[0] - (weight * entry_00 * entry_10)),
-            residue5(jet[1] + (weight * entry_00 * entry_00)),
-            residue5(jet[2] - (weight * entry_10 * entry_10)),
-        };
-        auto value = residue / local_places[cut - width];
-        auto remaining = width;
-        if ((remaining % 2) != 0U) {
-            const auto digit =
-                static_cast<unsigned>(value / local_places[remaining - 1]);
-            value %= local_places[remaining - 1];
-            full = temporal_join(full, {digit + 1, 1, 1, 0});
-            --remaining;
-        }
-        while (remaining != 0U) {
-            remaining -= 2;
-            const auto word = alphabet[value / local_places[remaining]];
-            value %= local_places[remaining];
-            full = temporal_join(full, {word.a, word.b, word.c, word.d});
-        }
-        if (width % 2 != 0U) {
-            determinant = -determinant;
-        }
-        residue = 5 * residue % radix;
-    }
-    if (target == half) {
-        prefix = full;
-        prefix_jet = jet;
-    }
-    const auto result = temporal_join(full, temporal_change(full, jet));
-    unsigned joins = 2;
-    if (prefix_rows > half) {
-        prefix = temporal_join(full, temporal_change(prefix, prefix_jet));
-        joins = 4;
-    }
-    return Py_BuildValue("((IIII)(IIII)I)", result[0], result[1], result[2],
-                         result[3], prefix[0], prefix[1], prefix[2], prefix[3],
-                         joins);
+    return number_compiler::cf_temporal::settled_mod25_period(args, alphabet);
 }
 
 PyMethodDef methods[] = {
@@ -915,13 +960,15 @@ extern "C" PyObject *number_compiler_cf_continuant_module_create() {
     PyObject *result = PyModule_Create(&module);
 #ifdef NC_CF_VECTOR_SEPARATOR
     if ((result != nullptr) && number_compiler::cf_lucas::stream_available() &&
-        PyModule_AddIntConstant(result, "LUCAS_STREAM_DEPTH", 23) < 0) {
+        PyModule_AddIntConstant(result, "LUCAS_STREAM_DEPTH",
+                                lucas_stream_depth) < 0) {
         Py_DECREF(result);
         return nullptr;
     }
     if ((result != nullptr) &&
         number_compiler::cf_lucas::separator_available() &&
-        PyModule_AddIntConstant(result, "LUCAS_SEPARATOR_LANES", 64) < 0) {
+        PyModule_AddIntConstant(result, "LUCAS_SEPARATOR_LANES",
+                                lucas_separator_lanes) < 0) {
         Py_DECREF(result);
         return nullptr;
     }

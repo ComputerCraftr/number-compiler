@@ -177,7 +177,14 @@ def test_linux_quality_checks_tracked_inputs_and_format_status(
 
     monkeypatch.setattr(quality, "execute_quality_commands", execute)
     assert quality.main() == format_status
-    assert ("clang-format", "--dry-run", "--Werror", str(unit), str(header)) in commands
+    assert (
+        "clang-format",
+        quality.FORMAT_STYLE,
+        "--dry-run",
+        "--Werror",
+        str(unit),
+        str(header),
+    ) in commands
     assert any(command[0] == "g++" and str(unit) in command for command in commands)
     assert any(command[0] == "clang++" and str(unit) in command for command in commands)
     assert any(
@@ -353,7 +360,16 @@ def test_format_only_runs_without_compilers_or_tidy(
     monkeypatch.setattr(quality, "verify_format_coverage", no_op)
     monkeypatch.setattr(subprocess, "run", run)
     assert quality.main() == 0
-    assert calls == [("clang-format", "--dry-run", "--Werror", str(unit), str(header))]
+    assert calls == [
+        (
+            "clang-format",
+            quality.FORMAT_STYLE,
+            "--dry-run",
+            "--Werror",
+            str(unit),
+            str(header),
+        )
+    ]
 
 
 def test_plan_checks_each_distinct_header_context_once(
@@ -393,6 +409,15 @@ def test_plan_checks_each_distinct_header_context_once(
         command for name, command in commands if name.startswith("header-")
     ]
     assert len(header_commands) == 2
+    for name, command in commands:
+        if name.startswith(("header-", "unit-")):
+            assert command.count(quality.TIDY_CONFIG) == 1
+            assert quality.TIDY_CONFIG.endswith(
+                "/verified_tooling/build_policy/presets/.clang-tidy"
+            )
+    assert quality.FORMAT_STYLE.endswith(
+        "/verified_tooling/build_policy/presets/llvm80/.clang-format"
+    )
     assert all(str(header) in command for command in header_commands)
     assert {command[-3] for command in header_commands} == {"-DFIRST", "-DSECOND"}
 

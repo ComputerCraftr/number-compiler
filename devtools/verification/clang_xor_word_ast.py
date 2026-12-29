@@ -157,16 +157,16 @@ def elaborate_octal_one_row(tree: dict[str, Any]) -> tuple[str, str]:
         raise ValueError("expected the selected octal row")
     if (
         _type(tree)
-        != "Row (std::uint64_t, std::uint64_t, unsigned int, unsigned int, Geometry)"
+        != "Row (std::uint64_t, Geometry, std::uint64_t, unsigned int, unsigned int)"
     ):
         raise ValueError("wrong selected octal row signature")
     nodes = ast_children(tree)
     expected = (
         ("source", _U64),
+        ("bounds", {"Geometry"}),
         ("reflected", _U64),
         ("mode", _U32),
         ("inlet", _U32),
-        ("bounds", {"Geometry"}),
     )
     if len(nodes) != 6:
         raise ValueError("wrong selected octal row body")

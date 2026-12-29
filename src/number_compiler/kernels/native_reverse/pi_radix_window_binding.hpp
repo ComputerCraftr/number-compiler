@@ -10,18 +10,19 @@
 
 namespace pi_radix_window_binding {
 inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
-    std::array<PyObject *, 6> fields{};
+    constexpr std::size_t field_count = 6;
+    std::array<PyObject *, field_count> fields{};
     PyObject *compact = nullptr;
     if (PyArg_ParseTuple(args, "OOOOO|OO:pi_radix_window", fields.data(),
                          &fields[1], &fields[2], &fields[3], &fields[4],
-                         &fields[5], &compact) == 0) {
+                         &fields.back(), &compact) == 0) {
         return nullptr;
     }
     if (compact != nullptr && !PyBool_Check(compact)) {
         PyErr_SetString(PyExc_TypeError, "compact window must be bool");
         return nullptr;
     }
-    std::array<unsigned long, 6> values{0, 0, 0, 0, 0, 1};
+    std::array<unsigned long, field_count> values{0, 0, 0, 0, 0, 1};
     for (std::size_t index = 0; index < fields.size(); ++index) {
         if (fields[index] == nullptr) {
             continue;
@@ -41,11 +42,16 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
     const auto exponent = values[2];
     const auto multiplier = values[3];
     const auto width = values[4];
-    const auto steps = values[5];
-    if (offset > 4095U || radix < 4U || radix > 16U || radix % 2U != 0U ||
-        exponent > 32U || multiplier < 2U || multiplier > radix ||
-        radix % multiplier != 0U || width < 3U || width > 4098U || steps < 1U ||
-        steps > (width - 1U) / 2U) {
+    const auto steps = values.back();
+    const checked_radix_window_binding::Geometry<unsigned long> geometry{
+        radix,
+        multiplier,
+        width,
+        steps,
+    };
+    if (offset > number_compiler::native::certified_pi::max_source_offset ||
+        exponent > number_compiler::native::certified_pi::max_source_digits ||
+        !geometry.admitted()) {
         Py_RETURN_NONE;
     }
     if constexpr (std::endian::native != std::endian::little) {
@@ -59,10 +65,8 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
             static_cast<unsigned>(exponent), word, cost, stats)) {
         Py_RETURN_NONE;
     }
-    return checked_radix_window_binding::emit(
-        word, static_cast<long>(radix), static_cast<long>(multiplier),
-        static_cast<long>(width), cost, &stats, static_cast<unsigned>(steps),
-        compact == Py_True);
+    return checked_radix_window_binding::emit(word, geometry, cost, &stats,
+                                              compact == Py_True);
 }
 } // namespace pi_radix_window_binding
 #endif

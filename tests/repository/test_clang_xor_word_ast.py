@@ -48,6 +48,12 @@ def test_actual_octal_row_ast_and_mutations() -> None:
     with pytest.raises(ValueError, match="exactly one marker"):
         render_octal_word_theory(template.replace("@XOR_WORD_DIGITS@", ""), tree)
 
+    reordered = copy.deepcopy(tree)
+    params = cast(list[dict[str, Any]], reordered["inner"])
+    params[0], params[2] = params[2], params[0]
+    with pytest.raises(ValueError, match="wrong selected octal parameter"):
+        elaborate_octal_one_row(reordered)
+
     altered = copy.deepcopy(tree)
     declaration = _declaration(altered, 1)
     operation = cast(list[dict[str, Any]], declaration["inner"])[0]
@@ -88,11 +94,18 @@ def test_selected_caller_ast_guards_and_delegation() -> None:
     row = clang_ast("octal_word::one_row", source=_HEADER, cwd=root)
     verify_xor_caller_ast(namespace, row)
     for before, after in (
-        ("width > 20", "width > 19"),
+        ("max_word_digits = 20", "max_word_digits = 19"),
+        ("paired_mode = 93", "paired_mode = 92"),
+        ("source | reflected", "source | source"),
+        ("source | reflected", "source & reflected"),
+        (
+            "geometry({source | reflected, width, mode})",
+            "geometry({source | reflected, mode, width})",
+        ),
         ("inlet >= mode", "inlet > mode"),
         (
-            "return one_row(source, reflected, mode, inlet, bounds)",
-            "return one_row(reflected, source, mode, inlet, bounds)",
+            "return one_row(source, bounds, reflected, mode, inlet)",
+            "return one_row(reflected, bounds, source, mode, inlet)",
         ),
     ):
         assert before in header

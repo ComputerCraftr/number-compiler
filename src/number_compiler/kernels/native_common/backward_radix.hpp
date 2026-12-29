@@ -7,6 +7,10 @@
 #include <vector>
 
 namespace number_compiler::native::backward_radix {
+constexpr unsigned max_denominator = 2147483647U;
+constexpr unsigned max_radix = 36U;
+constexpr unsigned max_digits = 4096U;
+constexpr std::uint64_t max_start = 9223372036854775807ULL;
 struct Band {
     std::vector<std::uint8_t> digits;
     std::uint64_t initial{};
@@ -21,14 +25,15 @@ struct Band {
 inline bool issue(std::uint64_t numerator, std::uint64_t denominator,
                   unsigned radix, std::uint64_t start, unsigned count,
                   Band &result) {
-    if (denominator < 2U || denominator > 2147483647U || numerator == 0U ||
-        numerator >= denominator || radix < 2U || radix > 36U ||
-        count > 4096U || start > 9223372036854775807ULL ||
+    if (denominator < 2U || denominator > max_denominator || numerator == 0U ||
+        numerator >= denominator || radix < 2U || radix > max_radix ||
+        count > max_digits || start > max_start ||
         std::gcd(numerator, denominator) != 1U ||
         std::gcd(static_cast<std::uint64_t>(radix), denominator) != 1U) {
         return false;
     }
-    std::int64_t previous = 0, current = 1;
+    std::int64_t previous = 0;
+    std::int64_t current = 1;
     auto remainder = static_cast<std::int64_t>(denominator);
     auto next_remainder = static_cast<std::int64_t>(radix);
     unsigned euclid_steps = 0;

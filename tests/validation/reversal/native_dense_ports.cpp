@@ -122,7 +122,7 @@ template <int M> void check(State input, int digit, int count) {
             State actual = input;
             const int reference = direct_port<M>(expected, digit, count, emit);
             const int result = reflected_multiply::dense::digitplanes<M>(
-                actual, digit, count, emit, hardware);
+                {actual, digit, count, emit, hardware});
             if (reference != result) {
                 throw std::runtime_error("wrong selected digit");
             }
@@ -192,7 +192,7 @@ template <int M> void validate(unsigned seed) {
                         State next = input;
                         first[static_cast<std::size_t>(first_digit)] =
                             reflected_multiply::dense::digitplanes<M>(
-                                next, first_digit, 1, true, false);
+                                {next, first_digit, 1, true, false});
                         for (int second_digit = 0; second_digit < 10;
                              ++second_digit) {
                             State later = next;
@@ -203,7 +203,7 @@ template <int M> void validate(unsigned seed) {
                                 first[static_cast<std::size_t>(first_digit)];
                             pair[index + 1] =
                                 reflected_multiply::dense::digitplanes<M>(
-                                    later, second_digit, 1, true, false);
+                                    {later, second_digit, 1, true, false});
                         }
                     }
                     one_digit_responses.insert(first);

@@ -6,18 +6,21 @@
 
 namespace causal_add {
 namespace {
+constexpr int max_returns = 512;
+constexpr int max_samples = 8192;
+constexpr int pair_radix = 19;
 void validate(const std::vector<std::uint8_t> &source, bool required) {
     if (required && source.empty()) {
         throw std::invalid_argument("empty phase guard source");
     }
     for (const auto symbol : source) {
-        if (symbol >= 19) {
+        if (symbol >= pair_radix) {
             throw std::invalid_argument("invalid guard source coefficient");
         }
     }
 }
 void validate_limits(int returns, std::uint64_t cap) {
-    if (returns < 1 || returns > 512 || cap < 1 || cap > 8192) {
+    if (returns < 1 || returns > max_returns || cap < 1 || cap > max_samples) {
         throw std::invalid_argument(
             "native border guard exceeds its finite limits");
     }

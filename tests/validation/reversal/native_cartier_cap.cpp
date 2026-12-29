@@ -1,3 +1,4 @@
+#include "dense_digitplanes.hpp"
 #include "dense_macro_action.hpp"
 #include "dense_macro_bank.hpp"
 #include <algorithm>
@@ -9,7 +10,11 @@
 #include <limits>
 #include <string>
 
-using namespace reflected_multiply::dense;
+constexpr int radix = 10;
+constexpr int reference_ticks = 1024;
+constexpr int repetitions = 512;
+
+namespace dense = reflected_multiply::dense;
 
 static std::string literal_step(std::string value, int multiplier) {
     std::reverse(value.begin(), value.end());
@@ -17,12 +22,12 @@ static std::string literal_step(std::string value, int multiplier) {
     std::string result;
     for (auto it = value.rbegin(); it != value.rend(); ++it) {
         const int product = (multiplier * (*it - '0')) + carry;
-        result.push_back(static_cast<char>('0' + (product % 10)));
-        carry = product / 10;
+        result.push_back(static_cast<char>('0' + (product % radix)));
+        carry = product / radix;
     }
     while (carry != 0) {
-        result.push_back(static_cast<char>('0' + (carry % 10)));
-        carry /= 10;
+        result.push_back(static_cast<char>('0' + (carry % radix)));
+        carry /= radix;
     }
     while (result.size() > 1 && result.back() == '0') {
         result.pop_back();
@@ -33,10 +38,10 @@ static std::string literal_step(std::string value, int multiplier) {
 
 template <int M> void controls(const std::string &seed) {
     constexpr std::size_t ticks = 1027;
-    MacroWork work;
+    dense::MacroWork work;
     std::uint64_t updates = 0;
     const auto numeric =
-        try_cartier_wave_numeric<M>(seed, ticks, updates, work);
+        dense::try_cartier_wave_numeric<M>(seed, ticks, updates, work);
     assert(numeric && work.numeric_materializations == 1 &&
            work.text_publications == 0);
     std::string rendered;
@@ -47,22 +52,27 @@ template <int M> void controls(const std::string &seed) {
     const auto *output = &rendered;
     assert(work.cartier_regions == 2 && work.refusals == 1);
     assert(work.committed_blocks == 64 && work.resumed_blocks == 192);
-    assert(work.bands == 4 && completed_raw_blocks(work, ticks));
+    assert(work.bands == 4 && dense::completed_raw_blocks(work, ticks));
     auto wrong = work;
     ++wrong.committed_blocks;
-    assert(!completed_raw_blocks(wrong, ticks));
+    assert(!dense::completed_raw_blocks(wrong, ticks));
     wrong.committed_blocks = std::numeric_limits<std::uint64_t>::max();
-    assert(!completed_raw_blocks(wrong, ticks));
-    std::uint64_t baseline_updates = 0, front_columns = 0, front_probes = 0,
-                  train_columns = 0, train_words = 0, train_lookups = 0,
-                  table_bytes = 0;
+    assert(!dense::completed_raw_blocks(wrong, ticks));
+    std::uint64_t baseline_updates = 0;
+    std::uint64_t front_columns = 0;
+    std::uint64_t front_probes = 0;
+    std::uint64_t train_columns = 0;
+    std::uint64_t train_words = 0;
+    std::uint64_t train_lookups = 0;
+    std::uint64_t table_bytes = 0;
     double setup = 0;
-    assert(*output ==
-           four_tick_wave<M>(seed, 1024, baseline_updates, front_columns,
-                             front_probes, train_columns, train_words,
-                             train_lookups, table_bytes, setup, false));
+    assert(*output == dense::four_tick_wave<M>(seed, reference_ticks,
+                                               baseline_updates, front_columns,
+                                               front_probes, train_columns,
+                                               train_words, train_lookups,
+                                               table_bytes, setup, false));
     auto physical = seed;
-    for (int index = 0; index < 1024; ++index) {
+    for (int index = 0; index < reference_ticks; ++index) {
         physical = literal_step(physical, M);
     }
     auto word = *output;
@@ -79,15 +89,15 @@ template <int M> void controls(const std::string &seed) {
 
 int main() try {
     std::string seed;
-    for (int index = 0; index < 512; ++index) {
+    for (int index = 0; index < repetitions; ++index) {
         seed += "4158";
     }
     seed += '7';
-    for (int index = 0; index < 512; ++index) {
+    for (int index = 0; index < repetitions; ++index) {
         seed += "5148";
     }
     controls<2>(seed);
-    controls<5>(seed);
+    controls<radix / 2>(seed);
 } catch (const std::exception &error) {
     std::cerr << error.what() << '\n';
     return 1;
