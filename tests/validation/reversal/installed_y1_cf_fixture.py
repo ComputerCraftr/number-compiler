@@ -252,6 +252,20 @@ def check_rational_phase_matrix() -> None:
         expected_error="first width is not stable",
     )
 
+    for depth, expected_status in ((1, 0), (2, 3)):
+        status, packet = run_physical(
+            "7/11",
+            2,
+            1_000_000_000,
+            "coprime-reverse-cut",
+            (10, 3),
+            depth,
+            cut_mode="phase",
+        )
+        info = packet["info"]["arithmetic.continued-fraction"]
+        assert status == expected_status and info["coefficients"] == [24]
+        assert info["complete"] == (depth == 1)
+
     # The exact all-max branch must retain its side: a boundary is not a
     # licence to return the terminating representative's coefficient.
     status, packet = run_physical(

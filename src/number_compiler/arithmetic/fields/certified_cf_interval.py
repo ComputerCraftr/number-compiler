@@ -47,10 +47,13 @@ class CFReadoutBudget:
 
 @dataclass(frozen=True, slots=True)
 class GuardedCFInterval:
+    """A residual may be unbounded above and may also terminate exactly."""
+
     coefficients: tuple[int, ...]
     lower: Fraction | None
     upper: Fraction | None
     complete: bool
+    may_terminate: bool = False
 
 
 class CFBracketSource(Protocol):
@@ -107,6 +110,18 @@ def read_guarded_interval(
             coefficients.append(digit)
             return GuardedCFInterval(
                 tuple(coefficients), None, None, len(coefficients) == count
+            )
+        if lower == digit and upper < digit + 1:
+            # Every source in this closed cell has this floor. Its remaining
+            # expansion may terminate at the lower endpoint; nonterminating
+            # reciprocals have a finite lower bound but no finite upper bound.
+            coefficients.append(digit)
+            return GuardedCFInterval(
+                tuple(coefficients),
+                1 / (upper - digit),
+                None,
+                len(coefficients) == count,
+                True,
             )
         if not (digit < lower and upper < digit + 1):
             return GuardedCFInterval(tuple(coefficients), lower, upper, False)

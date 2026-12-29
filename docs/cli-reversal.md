@@ -237,7 +237,10 @@ The packet reports `preperiod`, `period_length` and the phase counted from
 the end of that prefix. A terminating expansion continues with repeating
 zero. The first result may have zero whole digits if its width has settled.
 The reader keeps the endpoint side and returns only coefficients common to
-the finite cut and its phase bracket. Use `finite` for an unsettled width.
+the finite cut and its phase bracket. For example, a closed bracket
+[24, 24.3] certifies 24. A second coefficient is uncertain because the
+expansion can end at 24. A bracket [23.9, 24] has no common first coefficient.
+Use `finite` for an unsettled width.
 
 A nonsquare positive integer root, such as `--seed 'sqrt(2)'`, is also
 accepted for an explicit finite cut. Its radix digits are certified before

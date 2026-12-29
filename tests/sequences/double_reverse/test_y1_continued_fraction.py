@@ -23,7 +23,7 @@ def test_y1_prefix_and_guard_refusal() -> None:
 
 
 def test_guards_include_both_endpoints() -> None:
-    for lower, upper in ((Fraction(1), Fraction(3, 2)), (Fraction(3, 2), Fraction(2))):
+    for lower, upper in ((Fraction(3, 2), Fraction(2)), (Fraction(-1, 2), Fraction(0))):
         result = read_guarded_interval(
             lower, upper, CFReadoutBudget(0, 1).reserve(0, 1)
         )
@@ -93,3 +93,34 @@ def test_shared_source_preflight_and_zero_demand() -> None:
     assert result.complete and result.coefficients == (1,)
     assert source.demands == [3]
     assert (budget.source_digits, budget.coefficients) == (3, 1)
+
+
+def test_closed_integer_lower_bound_yields_floor_without_unsafe_reciprocal() -> None:
+    for count in (1, 2):
+        result = read_guarded_interval(
+            Fraction(24), Fraction(243, 10), CFReadoutBudget(0, count).reserve(0, count)
+        )
+        assert result.coefficients == (24,)
+        assert result.complete == (count == 1)
+        assert result.lower == Fraction(10, 3) and result.upper is None
+        assert result.may_terminate
+    exact = read_guarded_interval(
+        Fraction(24), Fraction(24), CFReadoutBudget(0, 1).reserve(0, 1)
+    )
+    assert exact.complete and not exact.may_terminate
+    assert exact.lower is None and exact.upper is None
+    crossing = read_guarded_interval(
+        Fraction(24), Fraction(25), CFReadoutBudget(0, 1).reserve(0, 1)
+    )
+    assert not crossing.complete and crossing.coefficients == ()
+
+
+def test_integer_lower_endpoint_after_inversion() -> None:
+    # The first reciprocal maps this interval to [2, 5/2]. The left
+    # endpoint there is the exact final coefficient of the original 3/2.
+    result = read_guarded_interval(
+        Fraction(7, 5), Fraction(3, 2), CFReadoutBudget(0, 3).reserve(0, 3)
+    )
+    assert result.coefficients == (1, 2)
+    assert result.may_terminate and not result.complete
+    assert result.lower == 2 and result.upper is None

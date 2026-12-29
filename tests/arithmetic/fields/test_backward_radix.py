@@ -445,9 +445,11 @@ def test_paired_physical_bracket_uses_shared_cf_guard(
     lower_edge = backward_radix.PairedRationalCFSource(
         Fraction(28, 3), 10, 3, 6, 20, 4096, 1_000_000_000
     )
-    assert lower_edge.bracket(4)[0] == 213
+    assert lower_edge.bracket(4) == (Fraction(213), Fraction(21303, 100))
     result = read_source_interval(lower_edge, 4, 1, budget=CFReadoutBudget(4, 1))
-    assert result.coefficients == () and not result.complete
+    assert result.coefficients == (213,) and result.complete
+    assert result.may_terminate and result.lower == Fraction(100, 3)
+    assert result.upper is None
 
     crossing = backward_radix.PairedRationalCFSource(
         Fraction(55, 7), 10, 3, 6, 20, 4096, 1_000_000_000

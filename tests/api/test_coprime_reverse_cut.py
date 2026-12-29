@@ -166,3 +166,18 @@ def test_coprime_period_four_cut(
     assert (info["radix"], info["multiplier"]) == (radix, multiplier)
     assert info["first_width"] == width and info["phase"] == 0
     assert info["first_side"] == "below" and info["work_used"] > 0
+
+
+def test_phase_lower_integer_yields_certified_first_coefficient(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # The source-issued first result is 1.08; the phase bracket for its
+    # fixed-width second reversal is [24, 24.3].
+    args = _args("7/11", 10, 3, 2)
+    assert main(args, shared_cache=False) == 0
+    info = json.loads(capsys.readouterr().out)["info"]["arithmetic.continued-fraction"]
+    assert info["coefficients"] == [24] and info["complete"]
+    args[args.index("--continued-fraction-coefficients") + 1] = "2"
+    assert main(args, shared_cache=False) == 3
+    info = json.loads(capsys.readouterr().out)["info"]["arithmetic.continued-fraction"]
+    assert info["coefficients"] == [24] and not info["complete"]
