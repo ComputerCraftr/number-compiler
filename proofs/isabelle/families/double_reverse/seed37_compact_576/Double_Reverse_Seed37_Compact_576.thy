@@ -9,4 +9,9 @@ lemma rail_188_compact_half_lap:
     0 576 rail_188_compact_initial = Some state"
   by (rule exI, rule rail_188_compact_checkpoint_576)
 
+ML \<open>
+  val checked = @{thms rail_188_compact_checkpoint_576 rail_188_compact_half_lap};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted Seed37 compact checkpoint";
+\<close>
 end
