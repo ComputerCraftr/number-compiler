@@ -70,7 +70,7 @@ def test_root_cut_cli_matches_independent_fixed_width_literal(
     issued = QuadraticCutCFSource(2, radix, multiplier, cut, 4096, 1_000_000_000)
     assert issued.bracket(cut) == (value, value)
     assert issued.issued is not None and issued.issued.value == value
-    expected = []
+    expected: list[int] = []
     for _ in range(2):
         digit = value.numerator // value.denominator
         expected.append(digit)
