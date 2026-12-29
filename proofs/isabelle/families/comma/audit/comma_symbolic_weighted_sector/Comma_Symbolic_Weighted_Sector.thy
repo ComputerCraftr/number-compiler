@@ -270,7 +270,9 @@ proof (induction p source rule: comma_source_round_descriptor.induct[case_names 
             comma_finite_move.case False if_False tail Let_def prod.case)
       show ?thesis
         by (subst comma_source_round_descriptor.simps, subst close)
-          (simp add: step.prems packet sector Comma_Next False ih tail terminal Let_def)
+          (simp only: step.prems if_True packet Let_def prod.case Comma_Next
+            comma_finite_move.case False if_False comma_descriptor_round_control.simps
+            sector ih tail terminal add_Suc Suc_add)
     qed
   qed (use step.prems packet sector in
     \<open>subst comma_source_round_descriptor.simps; subst close;
