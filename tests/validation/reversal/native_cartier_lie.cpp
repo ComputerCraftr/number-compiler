@@ -182,12 +182,14 @@ static std::string seam_word(std::mt19937 &rng, int trial, std::size_t &ticks) {
     for (auto &digit : second_word) {
         digit = static_cast<char>('0' + (rng() % decimal_base));
     }
-    ticks = 1024 + (4 * (rng() % 128));
+    constexpr std::size_t minimum_ticks = 1024;
+    constexpr unsigned tick_choices = 128;
+    ticks = minimum_ticks + (4 * (rng() % tick_choices));
     std::string seed = "1";
     while (seed.size() < (2 * ticks) + seam_margin) {
         seed += first_word;
     }
-    if (trial % 2) {
+    if ((trial % 2) != 0) {
         seed += '7';
         while (seed.size() < (4 * ticks) + (2 * seam_margin)) {
             seed += second_word;

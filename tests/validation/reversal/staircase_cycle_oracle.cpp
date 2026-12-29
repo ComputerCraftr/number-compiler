@@ -17,7 +17,7 @@ constexpr Word third_checkpoint_phase = 24'113'190;
 constexpr Word third_checkpoint_value = 5'296'307'418;
 constexpr int symmetry_applications = 43;
 constexpr Word final_symmetry_value = 1'261'089'144;
-enum ExitCode {
+enum ExitCode : std::uint8_t {
     early_cycle = 1,
     first_mismatch,
     symmetry_mismatch,

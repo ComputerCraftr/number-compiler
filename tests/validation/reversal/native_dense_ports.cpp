@@ -175,7 +175,7 @@ template <int M> void check(State input, int digit, int count) {
 }
 
 using Response = std::array<int, decimal_base>;
-using PairResponse = std::array<int, 2 * pair_states>;
+using PairResponse = std::array<int, std::size_t{2} * pair_states>;
 
 template <int M>
 void record_responses(const State &input,
@@ -191,9 +191,9 @@ void record_responses(const State &input,
         for (int second_digit = 0; second_digit < decimal_base;
              ++second_digit) {
             State later = next;
-            const auto index =
-                ((2U * decimal_base) * static_cast<std::size_t>(first_digit)) +
-                (2U * static_cast<std::size_t>(second_digit));
+            const auto index = ((std::size_t{2} * decimal_base) *
+                                static_cast<std::size_t>(first_digit)) +
+                               (2U * static_cast<std::size_t>(second_digit));
             pair[index] = first[static_cast<std::size_t>(first_digit)];
             pair[index + 1] = reflected_multiply::dense::digitplanes<M>(
                 {later, second_digit, 1, true, false});
