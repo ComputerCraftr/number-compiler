@@ -409,5 +409,5 @@ session Comma_Source_Cycle_Closure in "comma_source_cycle_closure" = Comma_Sourc
 
 session Comma_Symbolic_Weighted_Sector in "comma_symbolic_weighted_sector" = Comma_Weighted_Round +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Symbolic_First_Sector_Writer Comma_Same_Scale_No_Merge
+  sessions Comma_Source_Round_Descriptor Comma_Same_Scale_No_Merge
   theories Comma_Symbolic_Weighted_Sector

@@ -1,7 +1,7 @@
 theory Comma_Symbolic_Weighted_Sector
   imports Comma_Weighted_Round.Comma_Weighted_Round
     Comma_Same_Scale_No_Merge.Comma_Same_Scale_No_Merge
-    Comma_Symbolic_First_Sector_Writer.Comma_Symbolic_Round_Physical
+    Comma_Source_Round_Descriptor.Comma_Source_Round_Descriptor
 begin
 
 text \<open>The literal child relation can fork, but every target has at most
@@ -201,10 +201,81 @@ proof -
       comma_round_germ_literal[OF result phase exponent admitted]])
 qed
 
+text \<open>This projection folds the already source-issued sector descriptor.
+The sector count is a control count, not a physical duration. In particular,
+the crossing edge is excluded from the legacy control prefix.\<close>
+
+fun comma_descriptor_round_control ::
+    "nat \<Rightarrow> comma_round_descriptor \<Rightarrow>
+      nat \<times> comma_finite_position \<times> comma_round_result" where
+  "comma_descriptor_round_control p (Comma_Descriptor_Stop source) =
+    (let (n,t) = comma_sector_control (p mod 924) source;
+         (_,move) = comma_decisive_endpoint_packet (p mod 924) source
+     in (n,t,case move of Comma_Fork a d \<Rightarrow> Comma_Round_Fork a d
+       | Comma_Landmine d \<Rightarrow> Comma_Round_Landmine d
+       | _ \<Rightarrow> Comma_Round_Invalid))"
+| "comma_descriptor_round_control p (Comma_Descriptor_Cross source successor) =
+    (let (n,t) = comma_sector_control (p mod 924) source
+     in (n,t,Comma_Round_Cross successor))"
+| "comma_descriptor_round_control p (Comma_Descriptor_Next source successor tail) =
+    (let (n,t) = comma_sector_control (p mod 924) source;
+         (k,u,event) = comma_descriptor_round_control p tail
+     in (Suc n+k,u,event))"
+
+theorem comma_source_descriptor_round_control:
+  assumes admitted: "comma_round_admitted source"
+  shows "comma_descriptor_round_control p (comma_source_round_descriptor p source) =
+    comma_round_close (p mod 924) source"
+  using admitted
+proof (induction p source rule: comma_source_round_descriptor.induct[case_names step])
+  case (step p source)
+  let ?r = "p mod 924"
+  obtain n t where sector: "comma_sector_control ?r source = (n,t)"
+    by (cases "comma_sector_control ?r source") auto
+  have target: "t = comma_decisive_sector_target ?r source"
+    using comma_symbolic_weighted_sector_target[OF step.prems, of ?r]
+      comma_sector_weighted_germ_fields(2)[of ?r source] sector by simp
+  obtain move where packet: "comma_decisive_endpoint_packet ?r source = (t,move)"
+    by (cases "comma_decisive_endpoint_packet ?r source")
+      (auto simp: comma_decisive_endpoint_packet_def Let_def target)
+  have finite: "comma_finite_step ?r t = move"
+    using packet by (simp add: comma_decisive_endpoint_packet_def Let_def comma_fast_step_correct)
+  have valid_t: "comma_round_admitted t"
+    by (rule comma_sector_control_admitted[OF step.prems sector])
+  have close: "comma_round_close ?r source =
+    (case comma_round_close ?r t of (k,u,e) \<Rightarrow> (n+k,u,e))"
+    by (rule comma_sector_control_expand[OF sector])
+  show ?case
+  proof (cases move)
+    case (Comma_Next successor)
+    have next: "comma_round_admitted successor"
+      by (rule comma_round_next_admitted[OF valid_t]) (use finite Comma_Next in simp)
+    show ?thesis
+    proof (cases "comma_round_crossing t successor")
+      case True
+      show ?thesis using step.prems packet sector close finite Comma_Next True
+        by (subst comma_source_round_descriptor.simps;
+          subst (asm) comma_round_close.simps[of ?r t]) (simp add: Let_def)
+    next
+      case False
+      have IH: "comma_descriptor_round_control p (comma_source_round_descriptor p successor) =
+          comma_round_close ?r successor"
+        using step.IH step.prems packet Comma_Next False next by (auto simp: Let_def)
+      show ?thesis using step.prems packet sector close finite Comma_Next False IH
+        by (subst comma_source_round_descriptor.simps;
+          subst (asm) comma_round_close.simps[of ?r t])
+          (simp add: Let_def split: prod.splits)
+    qed
+  qed (use step.prems packet sector close finite in
+    \<open>subst comma_source_round_descriptor.simps;
+      subst (asm) comma_round_close.simps[of ?r t]; simp add: Let_def\<close>)+
+qed
+
 ML \<open>
   val checked = @{thms comma_literal_same_endpoint_duration
     comma_symbolic_weighted_sector_target comma_symbolic_weighted_sector_duration
-    comma_symbolic_weighted_round_target comma_symbolic_weighted_round_duration};
+    comma_symbolic_weighted_round_target comma_symbolic_weighted_round_duration
+    comma_source_descriptor_round_control};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "Symbolic weighted sector bridge" checked;
 \<close>
