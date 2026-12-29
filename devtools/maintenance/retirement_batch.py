@@ -92,6 +92,7 @@ def retire(
     references: Callable[[set[Path]], set[Path]],
     *,
     apply: str | None = None,
+    review: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """A plan is durable before unlink. Each in-flight group has a synced cursor."""
     if (
@@ -103,7 +104,7 @@ def retire(
     fd = os.open(scope, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return _locked(scope, receipt, select, groups, references, apply, fd)
+        return _locked(scope, receipt, select, groups, references, apply, fd, review)
     finally:
         os.close(fd)
 
@@ -119,6 +120,7 @@ def _locked(
     references: Callable[[set[Path]], set[Path]],
     apply: str | None,
     fd: int,
+    review: dict[str, str] | None,
 ) -> dict[str, Any]:
     plan = receipt.with_suffix(".intent")
     cursor = receipt.with_suffix(".progress")
@@ -179,7 +181,7 @@ def _locked(
         if cursor.is_symlink():
             raise ValueError("linked cursor")
         state = json.loads(cursor.read_bytes())
-        if state["digest"] != digest:
+        if state["digest"] != digest or state.get("review") != review:
             raise ValueError("wrong checkpoint")
         index = state["index"]
         data["held"] = state["held"]
@@ -207,7 +209,9 @@ def _locked(
             for p in targets:
                 if not os.path.lexists(p):
                     raise ValueError("missing before retirement")
-            write_batch_record(cursor, dict(digest=digest, index=n, held=data["held"]))
+            write_batch_record(
+                cursor, dict(digest=digest, index=n, held=data["held"], review=review)
+            )
         for p, sha in targets.items():
             if not p.is_relative_to(group) or ".." in p.parts:
                 raise ValueError("outside group")
@@ -235,6 +239,7 @@ def _locked(
         allocated=sum(v["allocated"] for v in results.values()),
         logical=sum(v["logical"] for v in results.values()),
         residual=0,
+        review=review,
     )
     write_batch_record(receipt, result)
     cursor.unlink(missing_ok=True)

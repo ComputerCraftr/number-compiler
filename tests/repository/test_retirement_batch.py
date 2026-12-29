@@ -1,6 +1,7 @@
 """Controls for retirement of sealed development test output."""
 
 import hashlib
+import json
 from pathlib import Path
 
 import pytest
@@ -85,3 +86,166 @@ def test_report_reference_and_ancestor_link(tmp_path: Path) -> None:
     alias.unlink()
     (evidence / "consumer.json").write_text(str(report))
     assert report_references(repo, targets, intent) == targets
+
+
+def test_interrupted_batch_cannot_change_historical_review(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+
+    root = tmp_path / "root"
+    group = root / "history"
+    group.mkdir(parents=True)
+    target = group / "a"
+    target.write_text("a")
+    targets = {target: hashlib.sha256(b"a").hexdigest()}
+
+    def select(_group: Path) -> tuple[dict[str, object], dict[Path, str]]:
+        return {"source": "test"}, targets
+
+    def references(_targets: set[Path]) -> set[Path]:
+        return set()
+
+    monkeypatch.setattr(batch, "paths_in_use", lambda *_a, **_kw: ())
+    receipt = tmp_path / "review.json"
+    plan = batch.retire(root, receipt, select, [group], references)
+    unlink = os.unlink
+
+    def interrupted(name: str, *, dir_fd: int) -> None:
+        unlink(name, dir_fd=dir_fd)
+        raise InterruptedError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "unlink", interrupted)
+        with pytest.raises(InterruptedError):
+            batch.retire(
+                root,
+                receipt,
+                select,
+                [group],
+                references,
+                apply=plan["digest"],
+                review={"ledger": "first"},
+            )
+    with pytest.raises(ValueError, match="wrong checkpoint"):
+        batch.retire(
+            root,
+            receipt,
+            select,
+            [group],
+            references,
+            apply=plan["digest"],
+            review={"ledger": "other"},
+        )
+    result = batch.retire(
+        root,
+        receipt,
+        select,
+        [group],
+        references,
+        apply=plan["digest"],
+        review={"ledger": "first"},
+    )
+    assert result["review"] == {"ledger": "first"}
+
+
+def test_report_historical_authority_is_exact_and_not_live(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from devtools.maintenance import historical_reports as reports
+
+    repo = tmp_path / "repo"
+    (repo / "results").mkdir(parents=True)
+    evidence = tmp_path / "number-compiler-local-evidence"
+    evidence.mkdir()
+    archive = tmp_path / "number-compiler-run-archive"
+    lane = archive / "retired/scanner-acceptance/quality-123456789/unit-native"
+    lane.mkdir(parents=True)
+    report = lane / "unit.xml"
+    report.write_text("report")
+    old = evidence / "prior.json"
+    old.write_text(
+        json.dumps(
+            {
+                "schema": 1,
+                "status": "completed",
+                "valid_acceptance": False,
+                "path": str(report),
+            }
+        )
+    )
+    timeout = archive / "retired/scanner-acceptance/timeout/unit-native"
+    timeout.mkdir(parents=True)
+    source = {"git_commit": "a" * 40, "git_tree": "b" * 40, "git_dirty": False}
+    step = {
+        "name": "unit",
+        "outcome": "timeout",
+        "cleanup_confirmed": True,
+        "git_source_before": source,
+        "git_source_after": source,
+        "git_revision_stable": True,
+        "git_state_stable_for_mode": True,
+        "path": str(report),
+    }
+    manifest = {
+        "git_source_before": source,
+        "git_source_after": source,
+        "git_identity_unchanged": True,
+        "outcome": "failed",
+        "evidence_mode": "development",
+        "cacheable": False,
+        "reusable": False,
+        "acceptance_verified": False,
+        "durable_receipts": False,
+        "finished_at": "done",
+        "steps": [step],
+    }
+    (timeout / "manifest.json").write_text(json.dumps(manifest))
+    (timeout / "unit.json").write_text(json.dumps(step))
+
+    def digest(p: Path) -> str:
+        return hashlib.sha256(p.read_bytes()).hexdigest()
+
+    reviewed = {old.name: digest(old)}
+    monkeypatch.setattr(reports, "git", lambda _root, *_args: "b" * 40)
+    monkeypatch.setattr(reports, "paths_in_use", lambda _path: ())
+    authority = reports.historical_reference_authority(
+        repo,
+        reviewed,
+        timeout,
+        digest(timeout / "manifest.json"),
+        digest(timeout / "unit.json"),
+    )
+    intent = evidence / "review.intent"
+    intent.write_text("")
+    assert reports.report_references(repo, {report}, intent, authority) == set()
+    old.write_text(old.read_text() + " ")
+    assert reports.report_references(repo, {report}, intent, authority) == {report}
+    old.unlink()
+    consumer = repo / "results/live.json"
+    consumer.write_text(str(report))
+    assert reports.report_references(repo, {report}, intent, authority) == {report}
+    consumer.unlink()
+    alias = evidence / "alias"
+    alias.symlink_to(lane)
+    assert reports.report_references(repo, {report}, intent, authority) == {report}
+    monkeypatch.setattr(reports, "paths_in_use", lambda _path: ("unit.json",))
+    with pytest.raises(ValueError, match="active process"):
+        reports.historical_reference_authority(
+            repo,
+            reviewed,
+            timeout,
+            digest(timeout / "manifest.json"),
+            digest(timeout / "unit.json"),
+        )
+    monkeypatch.setattr(reports, "paths_in_use", lambda _path: ())
+    step["cleanup_confirmed"] = False
+    (timeout / "unit.json").write_text(json.dumps(step))
+    with pytest.raises(ValueError, match="not an inactive"):
+        reports.historical_reference_authority(
+            repo,
+            reviewed,
+            timeout,
+            digest(timeout / "manifest.json"),
+            digest(timeout / "unit.json"),
+        )

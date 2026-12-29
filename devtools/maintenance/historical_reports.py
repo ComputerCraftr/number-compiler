@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from devtools.checks.test_run_evidence import file_sha256
+from devtools.maintenance.process_usage import paths_in_use
 
 
 def checked(path: Path) -> os.stat_result:
@@ -35,8 +36,132 @@ def read(path: Path) -> dict[str, Any]:
     return cast(dict[str, Any], value)
 
 
+def historical_record(path: Path, expected: str) -> dict[str, Any] | None:
+    """Read and authenticate the same stable metadata bytes without links."""
+    try:
+        before = checked(path)
+        if before.st_size > 8 * 1024 * 1024:
+            return None
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        try:
+            opened = os.fstat(fd)
+            if not os.path.samestat(before, opened):
+                return None
+            with os.fdopen(fd, "rb", closefd=False) as stream:
+                data = stream.read(8 * 1024 * 1024 + 1)
+            after = os.fstat(fd)
+            visible = checked(path)
+            if (
+                len(data) > 8 * 1024 * 1024
+                or hashlib.sha256(data).hexdigest() != expected
+                or not os.path.samestat(after, visible)
+                or (opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns)
+                != (after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+            ):
+                return None
+            value = json.loads(data)
+            return cast(dict[str, Any], value) if isinstance(value, dict) else None
+        finally:
+            os.close(fd)
+    except (OSError, ValueError):
+        return None
+
+
 def git(root: Path, *args: str) -> str:
-    return subprocess.check_output(("git", *args), cwd=root, text=True).strip()
+    return subprocess.check_output(
+        ("git", "--no-replace-objects", *args), cwd=root, text=True
+    ).strip()
+
+
+def historical_reference_authority(
+    repository: Path,
+    receipts: dict[str, str],
+    timeout_dir: Path,
+    manifest_sha: str,
+    step_sha: str,
+) -> dict[Path, str]:
+    """Check externally reviewed nonacceptance records and a timeout identity."""
+    if not all(
+        re.fullmatch(r"[0-9a-f]{64}", digest) for digest in (manifest_sha, step_sha)
+    ):
+        raise ValueError("invalid historical review identity")
+    evidence = repository.with_name("number-compiler-local-evidence")
+    allowed: dict[Path, str] = {}
+    for name, digest in receipts.items():
+        if (
+            not isinstance(name, str)
+            or Path(name).name != name
+            or not isinstance(digest, str)
+        ):
+            raise ValueError("invalid historical receipt entry")
+        if re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+            raise ValueError("invalid historical receipt digest")
+        path = evidence / name
+        record = historical_record(path, digest)
+        if (
+            record is not None
+            and record.get("schema") == 1
+            and record.get("status") == "completed"
+            and record.get("valid_acceptance") is False
+        ):
+            allowed[path] = digest
+    archive = repository.with_name("number-compiler-run-archive") / "retired"
+    if (
+        not timeout_dir.is_absolute()
+        or not timeout_dir.is_relative_to(archive)
+        or timeout_dir.name != "unit-native"
+        or timeout_dir.resolve(strict=True) != timeout_dir
+        or not timeout_dir.is_dir()
+    ):
+        raise ValueError("invalid retired timeout directory")
+    if paths_in_use(timeout_dir):
+        raise ValueError("retired timeout has an active process")
+    manifest = timeout_dir / "manifest.json"
+    step = timeout_dir / "unit.json"
+    record = historical_record(manifest, manifest_sha)
+    result = historical_record(step, step_sha)
+    if record is None or result is None:
+        raise ValueError("reviewed timeout records changed")
+    source = record.get("git_source_before")
+    if (
+        not isinstance(source, dict)
+        or source.get("git_dirty") is not False
+        or source != record.get("git_source_after")
+        or record.get("git_identity_unchanged") is not True
+        or record.get("outcome") != "failed"
+        or record.get("evidence_mode") != "development"
+        or any(
+            record.get(key) is not False
+            for key in (
+                "cacheable",
+                "reusable",
+                "acceptance_verified",
+                "durable_receipts",
+            )
+        )
+        or result not in record.get("steps", [])
+        or result.get("outcome") != "timeout"
+        or result.get("cleanup_confirmed") is not True
+        or result.get("name") != "unit"
+        or result.get("git_source_before") != source
+        or result.get("git_source_after") != source
+        or result.get("git_revision_stable") is not True
+        or result.get("git_state_stable_for_mode") is not True
+        or not isinstance(record.get("finished_at"), str)
+        or not record["finished_at"]
+    ):
+        raise ValueError("timeout is not an inactive historical nonacceptance")
+    commit, tree = source.get("git_commit"), source.get("git_tree")
+    if (
+        not isinstance(commit, str)
+        or not isinstance(tree, str)
+        or not re.fullmatch(r"[0-9a-f]{40}", commit)
+    ):
+        raise ValueError("invalid timeout source")
+    if git(repository, "rev-parse", commit + "^{tree}") != tree:
+        raise ValueError("timeout source tree differs")
+    allowed.update({manifest: manifest_sha, step: step_sha})
+    return allowed
 
 
 def report_group(
@@ -136,7 +261,12 @@ def report_group(
     ), targets
 
 
-def report_references(repository: Path, targets: set[Path], intent: Path) -> set[Path]:
+def report_references(
+    repository: Path,
+    targets: set[Path],
+    intent: Path,
+    historical: dict[Path, str] | None = None,
+) -> set[Path]:
     """Protect path aliases and external consumers of a specific unit lane."""
     groups = {
         next(p for p in path.parents if p.name == "unit-native").parent
@@ -190,15 +320,42 @@ def report_references(repository: Path, targets: set[Path], intent: Path) -> set
                     with os.fdopen(
                         os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb"
                     ) as f:
+                        opened = os.fstat(f.fileno())
+                        expected = historical.get(path) if historical else None
+                        digest = hashlib.sha256() if expected else None
+                        matches: set[Path] = set()
                         prev = b""
                         while block := f.read(1024**2):
+                            if digest is not None:
+                                digest.update(block)
                             data = prev + block
                             if b"quality-" in data:
                                 for m in pattern.finditer(data):
                                     hit = names.get(m.group()[:17])
                                     if hit:
-                                        held.add(hit)
+                                        matches.add(hit)
                             prev = data[-64:]
+                        after = os.fstat(f.fileno())
+                        try:
+                            visible = checked(path) if expected else info
+                            stable = (
+                                os.path.samestat(info, opened)
+                                and os.path.samestat(after, visible)
+                                and (
+                                    opened.st_size,
+                                    opened.st_mtime_ns,
+                                    opened.st_ctime_ns,
+                                )
+                                == (after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+                            )
+                        except (OSError, ValueError):
+                            stable = False
+                        if digest is not None and (
+                            digest.hexdigest() != expected or not stable
+                        ):
+                            held.update(groups)
+                        elif digest is None:
+                            held.update(matches)
     return {p for p in targets if any(p.is_relative_to(g) for g in held)}
 
 
