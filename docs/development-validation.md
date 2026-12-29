@@ -89,6 +89,15 @@ BREAKING CHANGE: Pass the source radix when requesting a band.
 
 ## Executable source policy
 
+For an audit, record the published commit, tree and declared scope. Derive
+eligibility from that Git inventory and the applicable typed AST and import
+owners. A path on a retired or unrelated branch has no bearing on eligibility.
+Record eligible, examined, excluded and deferred counts and explain each gap.
+Listing a file does not establish examination. Missing coverage or material
+exclusions make the result partial or blocked. Check that a current path
+also found in retired history stays eligible and that omitting an eligible
+file prevents a complete verdict. Keep changed-scope checks labeled as such.
+
 The policy owner is [`repository_policy.py`](../devtools/checks/repository_policy.py),
 with regression gates in [`test_repository_policy.py`](../tests/repository/test_repository_policy.py)
 and [`test_python_clones.py`](../tests/repository/test_python_clones.py). Run
