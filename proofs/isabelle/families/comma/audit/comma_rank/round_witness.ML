@@ -108,20 +108,18 @@ struct
       fun number term = snd (HOLogic.dest_number term)
         handle TERM _ => HOLogic.dest_nat term
       fun value th = number (rhs th)
-      fun period_item th =
-        let val (_, [f, d]) = strip_comb (Thm.term_of (Thm.lhs_of th))
-        in (10 * number f + number d, (value th, th)) end
       fun short_item th =
         let val (_, [p]) = strip_comb (Thm.term_of (Thm.lhs_of th))
         in (number p, (value th, th)) end
-      val period_data = Inttab.make (map period_item @{thms comma_compiled_period_facts})
       val cycle_data = Inttab.make (map short_item @{thms comma_compiled_cycle_length_facts})
-      val short_data = Inttab.make (map short_item @{thms comma_compiled_short_period_facts})
       val (compiled_arithmetic, power_invocations) =
         Comma_Entry_Arithmetic.conversion local_ctxt certify
         {periods = @{thms comma_compiled_period_facts},
          short_periods = @{thms comma_compiled_short_period_facts},
          powers = @{thms comma_compiled_power_facts}}
+      (* The shared certified conversion already owns period lookup. Reuse
+         its exact equations instead of building a second indexed proof table. *)
+      fun compiled_fact term = certify (compiled_arithmetic (Thm.cterm_of ctxt term))
       val step_ctxt = (put_simpset HOL_basic_ss ctxt
         |> Simplifier.add_cong @{thm if_weak_cong}) |> Simplifier.add_simps
         @{thms comma_entry_control_formula comma_near_control_formula Let_def}
@@ -214,8 +212,13 @@ struct
           val delta = number delta_term
           val offset = number offset_term
           val digit = offset mod 10
-          val (p, period_fact) = the (Inttab.lookup period_data (10 * f + digit))
-          val (period, short_fact) = the (Inttab.lookup short_data p)
+          val _ = if 1 <= f andalso f <= 9 andalso 0 <= digit andalso digit < 10
+            then () else error "Entry arithmetic is outside the compiled catalog"
+          val period_fact = compiled_fact
+            (@{term comma_finite_period} $ numeral f $ numeral digit)
+          val p = value period_fact
+          val short_fact = compiled_fact (@{term comma_short_period} $ numeral p)
+          val period = value short_fact
           val key = (number r + delta) mod period
           val request = @{term comma_finite_step} $ numeral key $ entry f 0 offset
           val local_fact = counted_memo entry_hits entry_misses entry_steps request
@@ -389,7 +392,10 @@ struct
                     (Simplifier.rewrite numeral_ctxt (Thm.rhs_of evaluated)) end)
                   (Thm.cterm_of ctxt period_request)
                 val (_, [_, d]) = strip_comb (rhs digit)
-                val (_, period) = the (Inttab.lookup period_data (10 * number f + number d))
+                val digit_value = number d
+                val _ = if 0 <= digit_value andalso digit_value < 10
+                  then () else error "Entry period digit is outside the compiled catalog"
+                val period = certify (compiled_arithmetic (Thm.rhs_of digit))
                 val exact_period = Thm.transitive digit period
               in (near_germ f h, [weighted, length, exact_period]) end
           val request = @{term comma_sector_weighted_germ} $ r $ source
