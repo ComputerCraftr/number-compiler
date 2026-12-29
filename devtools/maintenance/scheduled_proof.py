@@ -6,15 +6,20 @@ import argparse
 import hashlib
 import json
 import os
+import selectors
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
-from devtools.checks.guard_output import python_argv
+from devtools.checks.guard_output import python_argv, python_env
 from devtools.checks.process_guard import MEMORY_BUDGET_ENV
 from devtools.checks.proof_turn import Job, run_turn, settings_digest
 from devtools.checks.validation_policy import ISABELLE_MEMORY_BYTES, ISABELLE_THREADS
+
+_DISPATCH_SLACK_SECONDS = 30
+_CANCEL_GRACE_SECONDS = 15
 
 
 def _effective_memory() -> int:
@@ -129,42 +134,134 @@ def dispatch_turn(request: dict[str, object]) -> tuple[dict[str, object], int]:
     argv = python_argv(
         "isolated", "-m", "dispatch_core.host_lease.scheduler", executable=executable
     )
-    with subprocess.Popen(
-        argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, start_new_session=True
-    ) as child:
-        previous = {}
+    command = request.get("command")
+    claim = request.get("request")
+    if not isinstance(command, list) or command.count("--supervisor") != 1:
+        raise ValueError("invalid proof command")
+    if not isinstance(claim, dict):
+        raise TypeError("invalid scheduler claim")
+    wait = claim.get("wait_seconds")
+    timeout = claim.get("timeout_seconds")
+    if (
+        type(wait) is not int
+        or not 0 < wait <= 3600
+        or type(timeout) is not int
+        or not 0 < timeout <= 86400
+    ):
+        raise ValueError("invalid scheduler duration")
+    supervisor_index = command.index("--supervisor") + 1
+    if supervisor_index >= len(command):
+        raise ValueError("invalid proof supervisor")
+    command = command.copy()
+    body = dict(request)
+    body["command"] = command
+    # Check the size before starting a process; PID replacement adds at most 20 bytes.
+    if len(json.dumps(body).encode()) + 20 > 1024 * 1024:
+        raise ValueError("scheduler request too large")
+    child = subprocess.Popen(
+        argv,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        start_new_session=True,
+        env=python_env(),
+    )
+    previous = {}
+    cancellation: float | None = None
+    failure: str | None = None
 
-        def forward(number: int, _frame: object) -> None:
+    def cancel(number: int, reason: str) -> None:
+        nonlocal cancellation, failure
+        if cancellation is None:
+            cancellation = time.monotonic() + _CANCEL_GRACE_SECONDS
+            failure = reason
             try:
                 os.kill(child.pid, number)
             except ProcessLookupError:
                 pass
 
-        try:
-            for number in (signal.SIGINT, signal.SIGTERM):
-                previous[number] = signal.signal(number, forward)
-            command = request["command"]
-            if not isinstance(command, list):
-                raise TypeError("invalid proof command")
-            command[command.index("--supervisor") + 1] = str(child.pid)
-            payload = json.dumps(request, separators=(",", ":")).encode()
-            if len(payload) > 1024 * 1024:
-                raise ValueError("scheduler request too large")
-            assert child.stdin is not None and child.stdout is not None
-            child.stdin.write(payload)
+    def forward(number: int, _frame: object) -> None:
+        cancel(number, "scheduler interrupted without a confirmed receipt")
+
+    data = bytearray()
+    try:
+        for number in (signal.SIGINT, signal.SIGTERM):
+            previous[number] = signal.signal(number, forward)
+        command[supervisor_index] = str(child.pid)
+        payload = json.dumps(body, separators=(",", ":")).encode()
+        assert child.stdin is not None and child.stdout is not None
+        os.set_blocking(child.stdin.fileno(), False)
+        os.set_blocking(child.stdout.fileno(), False)
+        deadline = time.monotonic() + wait + timeout + _DISPATCH_SLACK_SECONDS
+        sent = 0
+        with selectors.DefaultSelector() as selector:
+            selector.register(child.stdin, selectors.EVENT_WRITE)
+            selector.register(child.stdout, selectors.EVENT_READ)
+            while selector.get_map():
+                now = time.monotonic()
+                if cancellation is None and now >= deadline:
+                    cancel(
+                        signal.SIGTERM,
+                        "scheduler deadline expired without a confirmed receipt",
+                    )
+                if cancellation is not None and now >= cancellation:
+                    raise TimeoutError(
+                        f"{failure}; scheduler ownership remains unresolved"
+                    )
+                for key, _ in selector.select(0.1):
+                    if key.fileobj is child.stdin:
+                        try:
+                            sent += os.write(child.stdin.fileno(), payload[sent:])
+                        except BrokenPipeError:
+                            sent = len(payload)
+                        if sent == len(payload):
+                            selector.unregister(child.stdin)
+                            child.stdin.close()
+                    else:
+                        chunk = os.read(child.stdout.fileno(), 65537 - len(data))
+                        if not chunk:
+                            selector.unregister(child.stdout)
+                        else:
+                            data.extend(chunk)
+                            if len(data) > 65536:
+                                cancel(signal.SIGTERM, "scheduler receipt too large")
+                                selector.unregister(child.stdout)
+            # EOF does not prove the scheduler itself has exited.
+            while child.poll() is None:
+                now = time.monotonic()
+                if cancellation is None and now >= deadline:
+                    cancel(
+                        signal.SIGTERM,
+                        "scheduler deadline expired without a confirmed receipt",
+                    )
+                if cancellation is not None and now >= cancellation:
+                    raise TimeoutError(
+                        f"{failure}; scheduler ownership remains unresolved"
+                    )
+                time.sleep(0.05)
+        code = child.wait()
+        if failure == "scheduler receipt too large":
+            raise ValueError(failure)
+    finally:
+        if child.poll() is None and cancellation is None:
+            cancel(signal.SIGTERM, "scheduler exchange failed")
+            try:
+                child.wait(timeout=_CANCEL_GRACE_SECONDS)
+            except subprocess.TimeoutExpired:
+                pass
+        if child.stdin is not None:
             child.stdin.close()
-            data = child.stdout.read(65537)
-            if len(data) > 65536:
-                child.terminate()
-                raise ValueError("scheduler receipt too large")
-            code = child.wait()
-        finally:
-            if child.poll() is None:
-                child.terminate()
-                child.wait()
-            for number, handler in previous.items():
-                signal.signal(number, handler)
-    result = json.loads(data)
+        if child.stdout is not None:
+            child.stdout.close()
+        for number, handler in previous.items():
+            signal.signal(number, handler)
+
+    def unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("duplicate scheduler receipt field")
+        return result
+
+    result = json.loads(data, object_pairs_hook=unique)
     if (
         not isinstance(result, dict)
         or result.get("schema") != "dispatch-scheduler-receipt-v1"
@@ -172,6 +269,8 @@ def dispatch_turn(request: dict[str, object]) -> tuple[dict[str, object], int]:
         raise ValueError("invalid scheduler receipt")
     status = result.get("status")
     exit_code = result.get("exit_code")
+    if failure is not None and status == "passed":
+        raise ValueError("scheduler passed after cancellation")
     if status != "error" or "job_id" in result:
         job_id = result.get("job_id")
         generation = result.get("generation")
@@ -194,7 +293,8 @@ def dispatch_turn(request: dict[str, object]) -> tuple[dict[str, object], int]:
             not isinstance(token, str)
             or len(token) != 64
             or any(c not in "0123456789abcdef" for c in token)
-            or type(expiry) not in (int, float)
+            or isinstance(expiry, bool)
+            or not isinstance(expiry, (int, float))
             or not 0 < expiry < float("inf")
         ):
             raise ValueError("invalid scheduler requeue receipt")

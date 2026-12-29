@@ -264,32 +264,48 @@ def test_dispatch_process_receipt_and_supervisor(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import os
+    import sys
 
+    from devtools.maintenance import scheduled_proof
     from devtools.maintenance.scheduled_proof import dispatch_turn
 
-    fake = tmp_path / "scheduler"
+    fake = tmp_path / "scheduler.py"
     fake.write_text(
-        "#!/usr/bin/python3\n"
         "import json, os, signal, sys\n"
-        "assert sys.argv[1:] == ['-I', '-B', '-m', 'dispatch_core.host_lease.scheduler']\n"
+        "assert os.environ.get('PYTHONDONTWRITEBYTECODE') == '1'\n"
+        "assert 'PIP_NO_COMPILE' not in os.environ\n"
         "request = json.load(sys.stdin)\n"
         "command = request['command']\n"
         "assert command[command.index('--supervisor') + 1] == str(os.getpid())\n"
         "status = os.environ['FAKE_STATUS']\n"
         "if status == 'oversize': print('x'*65537); sys.exit(1)\n"
-        "if status == 'interrupted':\n"
+        'if status == \'duplicate-key\': print(\'{"status":"failed","status":"passed"}\'); sys.exit(1)\n'
+        "if status in ('interrupted', 'deadline'):\n"
         " signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})\n"
-        " os.kill(os.getppid(), signal.SIGTERM)\n"
+        " if status == 'interrupted': os.kill(os.getppid(), signal.SIGTERM)\n"
         " assert signal.sigwait({signal.SIGTERM}) == signal.SIGTERM\n"
+        "if status == 'deadline': status = 'timeout'\n"
+        "if status == 'mismatch': status = 'passed'; inconsistent = True\n"
+        "else: inconsistent = False\n"
         "code = 0 if status == 'passed' else 143 if status == 'interrupted' else None\n"
         "record = {'schema':'dispatch-scheduler-receipt-v1', 'status':status,"
         "'exit_code':code, 'job_id':'a'*32, 'generation':'c'*32, 'scratch':'' if status in ('requeue','duplicate') else '/tmp/run'}\n"
         "if status == 'requeue': record.update(resume_token='b'*64, expires_monotonic=10)\n"
         "print(json.dumps(record))\n"
-        "sys.exit(0 if status == 'passed' else 143 if status == 'interrupted' else 1)\n"
+        "sys.exit(1 if inconsistent else 0 if status == 'passed' else 143 if status == 'interrupted' else 1)\n"
     )
     fake.chmod(0o700)
-    monkeypatch.setenv("DISPATCH_CORE_PYTHON", str(fake))
+
+    def argv(mode: str, *args: str, executable: str | None = None) -> list[str]:
+        assert mode == "isolated"
+        assert args == ("-m", "dispatch_core.host_lease.scheduler")
+        assert executable == sys.executable
+        return [sys.executable, "-I", "-B", str(fake)]
+
+    monkeypatch.setattr(scheduled_proof, "python_argv", argv)
+    monkeypatch.setenv("DISPATCH_CORE_PYTHON", sys.executable)
+    monkeypatch.setenv("PIP_NO_COMPILE", "1")
+    monkeypatch.setattr(scheduled_proof, "_DISPATCH_SLACK_SECONDS", 0)
     for status, expected in (
         ("passed", 0),
         ("requeue", 75),
@@ -297,11 +313,50 @@ def test_dispatch_process_receipt_and_supervisor(
         ("interrupted", 1),
     ):
         monkeypatch.setenv("FAKE_STATUS", status)
-        result, actual = dispatch_turn({"command": ["python", "--supervisor", "0"]})
+        result, actual = dispatch_turn(
+            {
+                "command": ["python", "--supervisor", "0"],
+                "request": {"wait_seconds": 1, "timeout_seconds": 1},
+            }
+        )
         assert result["status"] == status and actual == expected
+    monkeypatch.setenv("FAKE_STATUS", "deadline")
+    result, actual = dispatch_turn(
+        {
+            "command": ["python", "--supervisor", "0"],
+            "request": {"wait_seconds": 1, "timeout_seconds": 1},
+        }
+    )
+    assert result["status"] == "timeout" and actual == 1
+    monkeypatch.setenv("FAKE_STATUS", "mismatch")
+    with pytest.raises(ValueError, match="disagree"):
+        dispatch_turn(
+            {
+                "command": ["python", "--supervisor", "0"],
+                "request": {"wait_seconds": 1, "timeout_seconds": 1},
+            }
+        )
+    monkeypatch.setenv("FAKE_STATUS", "duplicate-key")
+    with pytest.raises(ValueError, match="duplicate scheduler receipt"):
+        dispatch_turn(
+            {
+                "command": ["python", "--supervisor", "0"],
+                "request": {"wait_seconds": 1, "timeout_seconds": 1},
+            }
+        )
     monkeypatch.setenv("FAKE_STATUS", "oversize")
     with pytest.raises(ValueError, match="receipt too large"):
-        dispatch_turn({"command": ["python", "--supervisor", "0"]})
+        dispatch_turn(
+            {
+                "command": ["python", "--supervisor", "0"],
+                "request": {"wait_seconds": 1, "timeout_seconds": 1},
+            }
+        )
     monkeypatch.setenv("DISPATCH_CORE_PYTHON", "relative/python")
     with pytest.raises(ValueError, match="absolute"):
-        dispatch_turn({"command": ["python", "--supervisor", str(os.getpid())]})
+        dispatch_turn(
+            {
+                "command": ["python", "--supervisor", str(os.getpid())],
+                "request": {"wait_seconds": 1, "timeout_seconds": 1},
+            }
+        )
