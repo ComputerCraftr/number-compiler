@@ -266,7 +266,8 @@ proof (induction p source rule: comma_source_round_descriptor.induct[case_names 
       obtain k u e where tail: "comma_round_close ?r successor = (k,u,e)"
         by (cases "comma_round_close ?r successor") auto
       have terminal: "comma_round_close ?r t = (Suc k,u,e)"
-        by (subst comma_round_close.simps) (simp add: Comma_Next False tail Let_def)
+        by (simp only: comma_round_close.simps[of ?r t] mod_mod_trivial Comma_Next
+            comma_finite_move.case False if_False tail Let_def prod.case)
       show ?thesis
         by (subst comma_source_round_descriptor.simps, subst close)
           (simp add: step.prems packet sector Comma_Next False ih tail terminal Let_def)
