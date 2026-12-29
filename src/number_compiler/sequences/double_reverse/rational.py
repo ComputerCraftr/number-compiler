@@ -7,6 +7,9 @@ from math import gcd
 
 from number_compiler.arithmetic.carry.ordered_radix_response import OrderedRadixResponse
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.fields.radix_factors import (
+    radix_factors as radix_factors,
+)
 from number_compiler.arithmetic.fields.radix_scale import radix_scale as radix_scale
 from number_compiler.arithmetic.fields.radix_scale import scale_product as scale_product
 from number_compiler.resources.budget_exhausted import BudgetExhausted
@@ -145,17 +148,6 @@ def require_radix_inputs(
 def _fraction_cap(value: Fraction, max_bits: int) -> None:
     if max(value.numerator.bit_length(), value.denominator.bit_length()) > max_bits:
         raise BudgetExhausted("radix-marked state exceeds --max-state-bits")
-
-
-def radix_factors(denominator: int, radix: int) -> tuple[int, int]:
-    """Find the minimal preperiod bound and remaining coprime denominator."""
-    require_integer(denominator, "radix denominator", 1)
-    require_integer(radix, "radix", 2)
-    places = 0
-    while (divisor := gcd(denominator, radix)) != 1:
-        denominator //= divisor
-        places += 1
-    return places, denominator
 
 
 def _next(remainder: int, denominator: int, radix: int) -> tuple[int, int]:

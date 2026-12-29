@@ -82,10 +82,15 @@ class RationalCutCFRequest:
     family: FamilyId = FamilyId.DOUBLE_REVERSE
     radix: int | None = None
     multiplier: int | None = None
+    finite: bool = False
 
     def __post_init__(self) -> None:
         from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
+        if type(self.finite) is not bool:
+            raise TypeError("finite cut selection must be boolean")
+        if self.finite and type(self.source) is not Fraction:
+            raise ValueError("finite cut mode requires a rational source")
         if type(self.source) is Fraction:
             if self.source < 0:
                 raise ValueError(
@@ -137,9 +142,13 @@ class RationalCutCFRequest:
                 "physical CF source and coefficient demand exceed --max-output-bits"
             )
         radix, _ = _multiply_family(self.family, self.radix, self.multiplier)
-        if type(self.source) is Fraction and (
-            source.numerator % source.denominator == 0
-            or gcd(source.denominator, radix) != 1
+        if (
+            not self.finite
+            and type(self.source) is Fraction
+            and (
+                source.numerator % source.denominator == 0
+                or gcd(source.denominator, radix) != 1
+            )
         ):
             raise ValueError(
                 "physical CF cut requires a purely periodic rational fraction"
@@ -270,7 +279,11 @@ def _cf_arguments(
 def _rational_cut_cf_request(
     args: argparse.Namespace, bounded_index: Callable[[str, int], int], family: FamilyId
 ) -> RationalCutCFRequest:
-    extra = {"continued_fraction_physical_cut", "continued_fraction_max_work"}
+    extra = {
+        "continued_fraction_cut_mode",
+        "continued_fraction_physical_cut",
+        "continued_fraction_max_work",
+    }
     if family is FamilyId.COPRIME_REVERSE_CUT:
         extra.update({"radix", "multiplier"})
     _check_cf_flags(args, frozenset(extra))
@@ -282,8 +295,9 @@ def _rational_cut_cf_request(
     )
     if args.continued_fraction_max_work is None:
         raise ValueError("physical CF cut requires --continued-fraction-max-work")
+    finite = getattr(args, "continued_fraction_cut_mode", None) == "finite"
     return RationalCutCFRequest(
-        args.seed,
+        Fraction(args.seed) if finite and type(args.seed) is int else args.seed,
         args.continued_fraction_physical_cut,
         common.source_digits,
         common.coefficients,
@@ -295,6 +309,7 @@ def _rational_cut_cf_request(
         family,
         args.radix if family is FamilyId.COPRIME_REVERSE_CUT else None,
         args.multiplier if family is FamilyId.COPRIME_REVERSE_CUT else None,
+        finite=finite,
     )
 
 
@@ -311,8 +326,8 @@ def execute_rational_cut_cf(request: RationalCutCFRequest) -> int:
     )
     from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
-    if type(request.source) is RootSeed:
-        return _execute_quadratic_cut_cf(request, radix, multiplier, budget)
+    if request.finite or type(request.source) is RootSeed:
+        return _execute_exact_cut_cf(request, radix, multiplier, budget)
     source_value = request.source
     if not isinstance(source_value, Fraction):
         raise TypeError("expected rational source")
@@ -361,7 +376,7 @@ def execute_rational_cut_cf(request: RationalCutCFRequest) -> int:
     )
 
 
-def _execute_quadratic_cut_cf(
+def _execute_exact_cut_cf(
     request: RationalCutCFRequest, radix: int, multiplier: int, budget: CFReadoutBudget
 ) -> int:
     from number_compiler.arithmetic.fields.certified_cf_interval import (
@@ -370,19 +385,28 @@ def _execute_quadratic_cut_cf(
     from number_compiler.arithmetic.fields.quadratic_physical_cut import (
         QuadraticCutCFSource,
     )
+    from number_compiler.arithmetic.fields.rational_physical_cut import (
+        RationalPhysicalCFSource,
+    )
     from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
-    if type(request.source) is not RootSeed:
-        raise TypeError("expected quadratic source")
-    radicand = request.source.radicand.numerator
-    source = QuadraticCutCFSource(
-        radicand,
-        radix,
-        multiplier,
-        request.cut,
-        request.max_state_bits,
-        request.max_work,
-    )
+    args = (radix, multiplier, request.cut, request.max_state_bits, request.max_work)
+    identity: dict[str, JsonValue]
+    source: RationalPhysicalCFSource | QuadraticCutCFSource
+    if isinstance(request.source, Fraction):
+        value = request.source
+        identity = {"numerator": value.numerator, "denominator": value.denominator}
+        bits = value.numerator.bit_length() + value.denominator.bit_length()
+        topology = "finite_rational_radix_cut"
+        source = RationalPhysicalCFSource(value, *args)
+    elif type(request.source) is RootSeed:
+        radicand = request.source.radicand.numerator
+        identity = {"radicand": radicand, "degree": 2}
+        bits = radicand.bit_length()
+        topology = "finite_quadratic_radix_cut"
+        source = QuadraticCutCFSource(radicand, *args)
+    else:
+        raise TypeError("expected finite physical source")
     result = read_source_interval(
         source, request.source_digits, request.coefficients, budget=budget
     )
@@ -393,8 +417,8 @@ def _execute_quadratic_cut_cf(
         request.presentation,
         "physical",
         {
-            "source": {"radicand": radicand, "degree": 2},
-            "topology": "finite_quadratic_radix_cut",
+            "source": identity,
+            "topology": topology,
             "radix": radix,
             "multiplier": multiplier,
             "cut": request.cut,
@@ -404,7 +428,7 @@ def _execute_quadratic_cut_cf(
             "work_used": 0 if issued is None else issued.work_used,
         },
         family=request.family,
-        source_output_bits=radicand.bit_length(),
+        source_output_bits=bits,
     )
 
 

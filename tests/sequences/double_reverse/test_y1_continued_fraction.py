@@ -35,6 +35,18 @@ def test_guards_include_both_endpoints() -> None:
         )
 
 
+@pytest.mark.parametrize("depth", (1, 2, 3))
+def test_exact_fraction_stops_at_the_last_euclidean_quotient(depth: int) -> None:
+    value = Fraction(7, 3)
+    result = read_guarded_interval(
+        value, value, CFReadoutBudget(0, depth).reserve(0, depth)
+    )
+    assert result.coefficients == (2, 3)[:depth]
+    assert result.complete == (depth <= 2)
+    residual = Fraction(3) if depth == 1 else None
+    assert (result.lower, result.upper) == (residual, residual)
+
+
 def test_budgets_are_checked_before_source() -> None:
     for budget in (CFReadoutBudget(7, 9), CFReadoutBudget(8, 8)):
         with patch(

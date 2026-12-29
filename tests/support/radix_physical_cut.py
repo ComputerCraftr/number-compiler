@@ -1,6 +1,7 @@
 """Literal fixed-width rational reversal for bounded differential tests."""
 
 from fractions import Fraction
+from math import gcd
 
 
 def literal_physical_cut(
@@ -19,3 +20,95 @@ def literal_physical_cut(
         reversed_value = radix * reversed_value + digit
     assert value == 0
     return Fraction(multiplier * reversed_value, radix**cut)
+
+
+def literal_rational_two_tick_cut(
+    source: Fraction, radix: int, multiplier: int, cut: int
+) -> tuple[int, int, list[int]]:
+    """Return both markers and the full Euclidean expansion of the cut."""
+    first = literal_physical_cut(source, radix, multiplier, cut)
+    second = literal_physical_cut(first, radix, multiplier, cut)
+
+    def marker_width(value: Fraction) -> int:
+        whole = value.numerator // value.denominator
+        width = 0
+        while whole:
+            whole //= radix
+            width += 1
+        return width
+
+    numerator, denominator = second.numerator, second.denominator
+    digits: list[int] = []
+    while denominator:
+        coefficient, remainder = divmod(numerator, denominator)
+        digits.append(coefficient)
+        numerator, denominator = denominator, remainder
+    return marker_width(source), marker_width(first), digits
+
+
+def _floor_root(value: int) -> int:
+    low, high = 0, value + 1
+    while low + 1 < high:
+        middle = (low + high) // 2
+        if middle * middle <= value:
+            low = middle
+        else:
+            high = middle
+    return low
+
+
+def coprime_geometries() -> list[tuple[int, int]]:
+    pairs = [
+        (radix, multiplier)
+        for radix in range(3, 17)
+        for multiplier in range(2, radix)
+        if gcd(radix, multiplier) == 1
+    ]
+    assert len(pairs) == 64
+    return pairs
+
+
+def literal_sqrt2_cut(
+    radix: int, multiplier: int, cut: int
+) -> tuple[Fraction, int, list[int]]:
+    """Return the exact second value, first marker width and two CF digits."""
+    scale = radix**cut
+    root = _floor_root(2 * scale * scale)
+    assert root * root < 2 * scale * scale < (root + 1) ** 2
+    source = Fraction(root, scale)
+    first = literal_physical_cut(source, radix, multiplier, cut)
+    return _literal_second_cut(first, radix, multiplier, cut)
+
+
+def literal_period_four_cut(
+    radix: int, multiplier: int
+) -> tuple[Fraction, int, list[int]]:
+    """Read two periods of 0.(00MM), with M the largest digit in this radix."""
+    source = Fraction(1, radix**2 + 1)
+    # The reversed first cut is MM00 MM00. Its product has one whole
+    # digit for every 2 <= multiplier < radix, independent of admission.
+    first = literal_physical_cut(source, radix, multiplier, 8)
+    assert first == multiplier * Fraction((radix**2 - 1) * (radix**4 + 1), radix**6)
+    assert 1 <= first < radix
+    return _literal_second_cut(first, radix, multiplier, 8)
+
+
+def _literal_second_cut(
+    first: Fraction, radix: int, multiplier: int, cut: int
+) -> tuple[Fraction, int, list[int]]:
+    assert first >= 1
+    value = literal_physical_cut(first, radix, multiplier, cut)
+    first_whole = first.numerator // first.denominator
+    first_width = 0
+    while first_whole:
+        first_whole //= radix
+        first_width += 1
+    second = value
+    expected: list[int] = []
+    for _ in range(2):
+        digit = value.numerator // value.denominator
+        expected.append(digit)
+        remainder = value - digit
+        assert remainder
+        value = 1 / remainder
+    return second, first_width, expected

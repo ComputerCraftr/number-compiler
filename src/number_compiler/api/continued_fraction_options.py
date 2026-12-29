@@ -1,6 +1,10 @@
 """Canonical common continued-fraction observation options."""
 
-from number_compiler.api.observation_types import ObservationId, OptionSpec
+from number_compiler.api.observation_types import (
+    ObservationId,
+    OptionSpec,
+    OptionValueKind,
+)
 
 CONTINUED_FRACTION_MAX_COEFFICIENTS = (
     "continued_fraction_max_coefficients",
@@ -13,6 +17,16 @@ CONTINUED_FRACTION_MAX_COEFFICIENTS = (
 
 PHYSICAL_CF_OPTIONS = (
     CONTINUED_FRACTION_MAX_COEFFICIENTS,
+    (
+        "continued_fraction_cut_mode",
+        OptionSpec(
+            None,
+            (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
+            value_kind=OptionValueKind.CHOICE,
+            choices=("finite",),
+            help="use fixed fractional width for both steps of a finite rational cut",
+        ),
+    ),
     *(
         (
             name,

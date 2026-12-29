@@ -88,8 +88,9 @@ def read_guarded_interval(
 ) -> GuardedCFInterval:
     """Read up to count digits; stop before an unsafe reciprocal.
 
-    A reservation is consumed once. Endpoints are closed and must fit
-    strictly inside one integer cell at each step.
+    A reservation is consumed once. A reciprocal requires the whole closed
+    interval strictly inside a single integer cell. An exact integer ends
+    the expansion without a reciprocal or a residual interval.
     """
     if type(demand) is not _CFReservation or demand.used:
         raise ValueError("an unused coefficient reservation is required")
@@ -102,6 +103,11 @@ def read_guarded_interval(
     coefficients: list[int] = []
     for _ in range(count):
         digit = lower.numerator // lower.denominator
+        if lower == upper == digit:
+            coefficients.append(digit)
+            return GuardedCFInterval(
+                tuple(coefficients), None, None, len(coefficients) == count
+            )
         if not (digit < lower and upper < digit + 1):
             return GuardedCFInterval(tuple(coefficients), lower, upper, False)
         coefficients.append(digit)

@@ -210,11 +210,24 @@ records the radix, multiplier and authenticated endpoint side. It supplies only
 this finite two-tick physical observation, not arbitrary terms or an infinite
 reversal orbit. Unsupported or unresolved sources are refused.
 
+Use `--continued-fraction-cut-mode finite` with an explicit physical cut to
+read any nonnegative rational within budget, including zero, integers and
+terminating decimals. For example, in the first command above use `--seed 1/8`
+and set both digit counts to 3. The two steps give 1.042 and 4.802 in base 10.
+For radix b and cut K the initial integer is floor(seed × b^K). At each step
+reverse exactly K fractional digits plus the current whole digits, then multiply.
+Below one the whole part occupies zero positions. Keep leading fractional zeros
+and recalculate the whole width after multiplication. The packet reports
+`finite_rational_radix_cut` and the exact CF of the resulting integer divided
+by b^K, up to the requested depth. This mode makes no phase-limit prediction.
+
 A nonsquare positive integer root, such as `--seed 'sqrt(2)'`, is also
 accepted for an explicit finite cut. Its radix digits are certified before
 reversal, and the source and first-result markers are fixed for that cut. The
 `finite_quadratic_radix_cut` packet identifies this exact finite operation;
 it does not infer an infinite backward stream or an irrational reversal limit.
+An exact integer remainder supplies the last CF coefficient. Requests beyond
+that point return the finite expansion with `complete: false` and exit 3.
 
 ## Exact nth-root `2rev10` seeds
 

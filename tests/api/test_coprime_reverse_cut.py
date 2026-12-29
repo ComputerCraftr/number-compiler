@@ -7,7 +7,11 @@ from unittest.mock import patch
 import pytest
 
 from number_compiler.api.cli import main
-from tests.support.radix_physical_cut import literal_physical_cut
+from tests.support.radix_physical_cut import (
+    coprime_geometries,
+    literal_period_four_cut,
+    literal_physical_cut,
+)
 
 
 def _args(seed: str, radix: int, multiplier: int, cut: int = 12) -> list[str]:
@@ -147,47 +151,18 @@ def test_coprime_geometry_admits_exact_bounded_pair_set() -> None:
     assert count == 64
 
 
-def test_all_coprime_pairs_find_bounded_literal_two_coefficient_source(
-    capsys: pytest.CaptureFixture[str],
+@pytest.mark.parametrize(("radix", "multiplier"), coprime_geometries())
+def test_coprime_period_four_cut(
+    radix: int, multiplier: int, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from math import gcd
-
-    checked = 0
-    for radix in range(3, 17):
-        for multiplier in range(2, radix):
-            if gcd(radix, multiplier) != 1:
-                continue
-            found = False
-            # This fixed search is over source rationals, not orbit states.
-            # A successful CLI response supplies the source/width admission.
-            for denominator in range(2, 33):
-                if gcd(radix, denominator) != 1:
-                    continue
-                for numerator in range(1, min(denominator, 9)):
-                    source = Fraction(numerator, denominator)
-                    args = _args(str(source), radix, multiplier)
-                    args[args.index("--continued-fraction-coefficients") + 1] = "2"
-                    status = main(args, shared_cache=False)
-                    captured = capsys.readouterr()
-                    if status != 0:
-                        continue
-                    packet = json.loads(captured.out)
-                    info = packet["info"]["arithmetic.continued-fraction"]
-                    value = _literal(source, radix, multiplier, 12)
-                    expected: list[int] = []
-                    for _ in range(2):
-                        coefficient = value.numerator // value.denominator
-                        expected.append(coefficient)
-                        remainder = value - coefficient
-                        assert remainder != 0
-                        value = 1 / remainder
-                    assert info["complete"] and info["coefficients"] == expected
-                    assert (info["radix"], info["multiplier"]) == (radix, multiplier)
-                    assert info["work_used"] > 0
-                    found = True
-                    break
-                if found:
-                    break
-            assert found, (radix, multiplier)
-            checked += 1
-    assert checked == 64
+    seed = Fraction(1, radix**2 + 1)
+    value, width, expected = literal_period_four_cut(radix, multiplier)
+    assert value == _literal(seed, radix, multiplier, 8)
+    args = _args(str(seed), radix, multiplier, 8)
+    args[args.index("--continued-fraction-coefficients") + 1] = "2"
+    assert main(args, shared_cache=False) == 0
+    info = json.loads(capsys.readouterr().out)["info"]["arithmetic.continued-fraction"]
+    assert info["complete"] and info["coefficients"] == expected
+    assert (info["radix"], info["multiplier"]) == (radix, multiplier)
+    assert info["first_width"] == width and info["phase"] == 0
+    assert info["first_side"] == "below" and info["work_used"] > 0

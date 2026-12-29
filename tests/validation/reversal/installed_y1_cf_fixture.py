@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from typing import Any
@@ -42,9 +43,14 @@ def run_physical(
     work: int,
     family: str = "2rev10",
     geometry: tuple[int, int] | None = None,
+    coefficients: int = 1,
+    *,
+    expected_error: str | None = None,
+    cut_mode: str | None = None,
 ) -> tuple[int, dict[str, Any]]:
     output = StringIO()
-    with redirect_stdout(output), redirect_stderr(StringIO()):
+    error = StringIO()
+    with redirect_stdout(output), redirect_stderr(error):
         status = main(
             [
                 family,
@@ -65,15 +71,121 @@ def run_physical(
                 "--continued-fraction-source-digits",
                 str(cut),
                 "--continued-fraction-coefficients",
-                "1",
+                str(coefficients),
                 "--continued-fraction-physical-cut",
                 str(cut),
+                *(
+                    []
+                    if cut_mode is None
+                    else ["--continued-fraction-cut-mode", cut_mode]
+                ),
                 "--continued-fraction-max-work",
                 str(work),
             ],
             shared_cache=False,
         )
+    if expected_error is not None:
+        assert status == 2 and error.getvalue() and expected_error in error.getvalue()
+        assert not output.getvalue()
+        return status, {}
     return status, json.loads(output.getvalue())
+
+
+def check_physical_matrix() -> None:
+    # The one-place cut 52 reverses to 25, doubles to 50, then 05 doubles
+    # to 10. At the authenticated scale the exact result is 1.
+    for depth, expected_status in ((1, 0), (2, 3)):
+        status, packet = run_physical("sqrt(28)", 1, 1_000_000_000, coefficients=depth)
+        info = packet["info"]["arithmetic.continued-fraction"]
+        assert status == expected_status and info["coefficients"] == [1]
+        assert info["complete"] == (depth == 1) and info["endpoint_side"] == "exact"
+    run_physical(
+        "sqrt(2)",
+        9,
+        1_000_000_000,
+        "coprime-reverse-cut",
+        (5, 2),
+        expected_error="no integer marker",
+    )
+    cases: list[list[int]] = json.load(sys.stdin)
+    assert len(cases) == len({(row[0], row[1]) for row in cases}) == 64
+    for radix, multiplier, width, a, b, rational_width, c, d in cases:
+        for seed, first_width, expected, topology in (
+            ("sqrt(2)", width, [a, b], "finite_quadratic_radix_cut"),
+            (f"1/{radix**2 + 1}", rational_width, [c, d], "finite_radix_cut_phase"),
+        ):
+            status, packet = run_physical(
+                seed, 8, 1_000_000_000, "coprime-reverse-cut", (radix, multiplier), 2
+            )
+            info = packet["info"]["arithmetic.continued-fraction"]
+            assert status == 0 and packet["family"] == "coprime-reverse-cut"
+            assert info["complete"] and info["coefficients"] == expected
+            assert (info["radix"], info["multiplier"]) == (radix, multiplier)
+            assert info["first_width"] == first_width
+            assert info["topology"] == topology and info["work_used"] > 0
+            if seed == "sqrt(2)":
+                assert info["source_width"] == 1 and info["endpoint_side"] == "exact"
+            else:
+                assert info["phase"] == 0 and info["first_side"] == "below"
+
+
+def check_finite_rational_matrix() -> None:
+    cases: list[list[Any]] = json.load(sys.stdin)
+    assert len(cases) == 320
+    assert len({(row[0], row[1]) for row in cases}) == 64
+    assert len({(row[0], row[1], row[2]) for row in cases}) == 320
+    assert {row[2] for row in cases} == {
+        "mixed",
+        "terminating",
+        "zero",
+        "decrease",
+        "short",
+    }
+    for (
+        radix,
+        multiplier,
+        label,
+        numerator,
+        denominator,
+        source_width,
+        first_width,
+        coefficients,
+    ) in cases:
+        status, packet = run_physical(
+            f"{numerator}/{denominator}",
+            5,
+            1_000_000_000,
+            "coprime-reverse-cut",
+            (radix, multiplier),
+            coefficients=len(coefficients),
+            cut_mode="finite",
+        )
+        info = packet["info"]["arithmetic.continued-fraction"]
+        assert status == 0 and packet["family"] == "coprime-reverse-cut"
+        assert info["topology"] == "finite_rational_radix_cut"
+        assert info["source"] == {"numerator": numerator, "denominator": denominator}
+        assert info["cut"] == 5 and info["source_digits"] == 5
+        assert (info["radix"], info["multiplier"]) == (radix, multiplier)
+        assert info["complete"] and info["coefficients"] == coefficients
+        assert info["source_width"] == source_width
+        assert info["first_width"] == first_width
+        assert info["endpoint_side"] == "exact"
+        if label in ("zero", "short"):
+            assert source_width == first_width == 0 and coefficients == [0]
+
+    status, packet = run_physical(
+        "1/110", 5, 1, "coprime-reverse-cut", (10, 3), cut_mode="finite"
+    )
+    assert status == 2 and packet["status"] == "budget_exhausted"
+    run_physical(
+        "sqrt(2)",
+        5,
+        1_000_000_000,
+        "coprime-reverse-cut",
+        (10, 3),
+        cut_mode="finite",
+        expected_error="finite cut mode requires a rational source",
+    )
 
 
 def main_fixture() -> None:
@@ -207,4 +319,11 @@ def main_fixture() -> None:
 
 
 if __name__ == "__main__":
-    main_fixture()
+    if sys.argv[2:] == ["physical-matrix"]:
+        check_physical_matrix()
+    elif sys.argv[2:] == ["finite-matrix"]:
+        check_finite_rational_matrix()
+    elif not sys.argv[2:]:
+        main_fixture()
+    else:
+        raise ValueError("unknown installed CF check")
