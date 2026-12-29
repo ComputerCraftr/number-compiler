@@ -346,20 +346,19 @@ struct
         (selector_calls := !selector_calls + 1;
          certify (measured selector_elapsed (Simplifier.rewrite proof_ctxt)
            (Thm.cterm_of ctxt (selector $ record))))
-      type checked_germ = {value: term, refinement: thm, frontier: thm option,
-        source_equation: thm, target_equation: thm, constructions: thm list}
-      fun checked_leaf request equation refinement frontier : checked_germ =
+      type checked_germ = {value: term, frontier: thm option,
+        source_equation: thm, target_equation: thm}
+      fun checked_leaf request equation frontier : checked_germ =
         let
           val _ = if Thm.term_of (Thm.lhs_of equation) aconv request then ()
             else error "Weighted germ construction belongs to another request"
           val value = rhs equation
-        in {value=value, refinement=refinement, frontier=frontier,
+        in {value=value, frontier=frontier,
          source_equation=leaf_selector
            @{term "germ_source :: comma_weighted_germ => comma_finite_position"} value,
          target_equation=leaf_selector
-           @{term "germ_target :: comma_weighted_germ => comma_finite_position"} value,
-         constructions=[equation]} end
-      fun weighted_sector r source : checked_germ =
+           @{term "germ_target :: comma_weighted_germ => comma_finite_position"} value} end
+      fun weighted_sector r source =
         let
           val _ = require_generation ()
           val _ = sector_compositions := !sector_compositions + 1
@@ -392,9 +391,8 @@ struct
           val equation = normalize_payload [] (germ :: extra) request
           fun consequence rule = normalize_proof [equation]
             (instantiate rule [("r", r), ("source", source)])
-        in checked_leaf request equation
-          (consequence @{thm comma_sector_occurrence_certificate})
-          (SOME (consequence @{thm comma_sector_weighted_germ_frontier})) end
+        in (checked_leaf request equation
+          (SOME (consequence @{thm comma_sector_weighted_germ_frontier})), equation) end
       fun terminal_move r terminal =
         let
           val (_, [_, delta, _]) = strip_comb terminal
@@ -459,7 +457,7 @@ struct
             (Thm.rhs_of unfolded)
           val result = Conv.rewr_conv canonical (Thm.rhs_of erased)
         in certify (Thm.transitive unfolded (Thm.transitive erased result)) end
-      fun join r (left: checked_germ) (right: checked_germ) : checked_germ =
+      fun join (left: checked_germ) (right: checked_germ) : checked_germ =
         let
           val _ = require_generation ()
           (* Composition and its complete certificate stay symbolic. Cached
@@ -472,8 +470,6 @@ struct
               (Thm.symmetric (#source_equation right)))) ()
           fun combine rule first second = certify
             (compose rule [first, second, compatible])
-          val refinement = combine @{thm comma_occurrence_certificate_then}
-            (#refinement left) (#refinement right)
           val frontier = (case (#frontier left, #frontier right) of
               (SOME A, SOME B) => SOME (combine @{thm comma_weighted_germ_frontier_then} A B)
             | _ => NONE)
@@ -489,18 +485,17 @@ struct
           val target_equation = inherited_selector
             @{term "germ_target :: comma_weighted_germ => comma_finite_position"}
             @{thm comma_germ_then_target} (#target_equation right)
-        in {value=action, refinement=refinement, frontier=frontier,
-          source_equation=source_equation, target_equation=target_equation,
-          constructions= #constructions left @ #constructions right} end
+        in {value=action, frontier=frontier,
+          source_equation=source_equation, target_equation=target_equation} end
       fun round_once r source =
         let
           fun loop current count accumulated =
             let
               val _ = if count < 9 then () else
                 error "Weighted round exceeded the admitted nine-sector budget"
-              val sector = weighted_sector r current
+              val (sector, sector_equation) = weighted_sector r current
               val prefix = (case accumulated of NONE => sector
-                | SOME previous => join r previous sector)
+                | SOME previous => join previous sector)
               val terminal = rhs (#target_equation prefix)
               val payload = terminal_payload r terminal
               val payload_request = @{term comma_terminal_payload_at} $ r $ terminal
@@ -515,10 +510,23 @@ struct
                 (Thm.cterm_of ctxt event_request)
               val event_value = normalize_payload [] [payload] (rhs projection)
               val event_equation = Thm.transitive projection event_value
-              val event_certificate = normalize_proof [event_equation]
-                (instantiate @{thm comma_terminal_occurrence_certificate}
-                  [("r", r), ("source", terminal)])
-              val event = checked_leaf event_request event_equation event_certificate NONE
+              val event = checked_leaf event_request event_equation NONE
+              (* The suffix theorem is unfolded once. Its only recursive input is
+                 the already certified result for the strictly later sector. *)
+              fun suffix tail =
+                let
+                  val step = compose @{thm comma_round_germ_suffix}
+                    [object_eq sector_equation, object_eq (#target_equation sector),
+                     object_eq event_equation]
+                  val chosen = Conv.arg_conv (Conv.rewr_conv move) (Thm.lhs_of kind)
+                  val branch = Thm.transitive (Thm.symmetric chosen) kind
+                  val rules = @{thms Let_def prod.case comma_finite_move.case
+                    if_True if_False simp_thms comma_event_kind.distinct} @
+                    [move, branch] @ tail
+                  val simps = put_simpset HOL_basic_ss ctxt |> Simplifier.add_simps rules
+                  val reduced = Conv.fconv_rule (Conv.arg_conv (Conv.arg_conv
+                    (Simplifier.rewrite simps))) step
+                in certify reduced end
               fun stop rule more =
                 let
                   val terminal_stop = compose rule (object_eq move :: more)
@@ -526,10 +534,10 @@ struct
                   val finish = Simplifier.full_simplify proof_ctxt
                     (compose @{thm comma_weighted_germ_frontier_stop} [frontier])
                   val answer = certify (compose finish [terminal_stop])
-                  val complete = join r prefix event
+                  val complete = join prefix event
                   val _ = max_sector_compositions :=
                     Int.max (!max_sector_compositions, count + 1)
-                in (answer, complete) end
+                in (answer, complete, suffix []) end
             in (case strip_comb (rhs move) of
                 (Const (name, _), [target]) =>
                   if name = @{const_name Comma_Next} then
@@ -544,11 +552,14 @@ struct
                           [object_eq move, object_eq ordinary RS @{thm eqTrueE}]
                         val frontier = normalize_proof [event_equation] proof
                         val continuing : checked_germ = {value = #value event,
-                          refinement = #refinement event, frontier = SOME frontier,
-                          source_equation = #source_equation event,
-                          target_equation = #target_equation event,
-                          constructions = #constructions event}
-                      in loop target (count + 1) (SOME (join r prefix continuing)) end
+                          frontier = SOME frontier, source_equation = #source_equation event,
+                          target_equation = #target_equation event}
+                        val advance = prove_true (Term.betapply (Term.betapply
+                          (@{term "\<lambda>x y. comma_sector_number x < comma_sector_number y \<and>
+                            comma_sector_number y \<le> 9"}, current), target))
+                        val (answer, complete, tail) =
+                          loop target (count + 1) (SOME (join prefix continuing))
+                      in (answer, complete, suffix [advance, tail]) end
                   else if name = @{const_name Comma_Landmine} then
                     stop @{thm comma_terminal_landmine_stop} []
                   else unexpected r terminal (rhs move)
@@ -565,25 +576,28 @@ struct
           val _ = current_phase := SOME phase
           val r = numeral phase
           val admission = prove_true (@{term comma_round_admitted} $ source)
-          val (equation, complete) = measured round_elapsed (round_once r) source
+          val (equation, complete, canonical) = measured round_elapsed (round_once r) source
           val _ = if Thm.term_of (Thm.lhs_of (equation RS @{thm eq_reflection})) aconv
               (@{term comma_round_close} $ r $ source) then ()
             else error "Weighted round lost its exact occurrence binding"
           val _ = if rhs (#source_equation complete) aconv source then ()
             else error "Weighted payload lost the requested source occurrence"
-          val _ = if null (#constructions complete) then
-              error "Weighted payload lost its certified constructions"
-            else ()
+          val _ = if Thm.term_of (Thm.lhs_of (canonical RS @{thm eq_reflection})) aconv
+              (@{term comma_round_germ} $ r $ source) then ()
+            else error "Canonical germ belongs to another phase or source"
+          val refinement = certify (measured composition_elapsed
+            (Simplifier.full_simplify (put_simpset HOL_basic_ss ctxt
+              |> Simplifier.add_simps @{thms comma_weighted_germ_then_assoc[symmetric]}))
+            (compose @{thm comma_round_germ_occurrence_certificate} [canonical]))
           val expected = HOLogic.mk_Trueprop
             (@{term comma_occurrence_certificate} $ r $ #value complete)
-          val _ = if Thm.prop_of (#refinement complete) aconv expected then ()
+          val _ = if Thm.prop_of refinement aconv expected then ()
             else error "Weighted certificate belongs to another payload or phase"
-          val _ = certify (#refinement complete)
           val _ = require_generation ()
           val _ = round_exports := !round_exports + 1
           val _ = weighted_exports := !weighted_exports + 1
         in {equation = equation, payload = #value complete,
-          refinement = #refinement complete, admission = admission} end
+          refinement = refinement, admission = admission} end
 
       (* Full request accounting includes admission, the bounded forward fold,
          final source/certificate checks and failures. The existing five-second

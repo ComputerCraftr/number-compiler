@@ -220,8 +220,8 @@ ML \<open>
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms comma_entry_control_formula comma_round_witness_near_transport
-      comma_sector_occurrence_certificate comma_terminal_occurrence_certificate
-      comma_occurrence_certificate_then comma_weighted_germ_frontier_then
+      comma_round_germ_suffix comma_round_germ_occurrence_certificate
+      comma_weighted_germ_then_assoc comma_weighted_germ_frontier_then
       comma_weighted_germ_frontier_stop comma_round_germ_control_refines})
     then () else error "Round witness composition depends on an oracle";
 \<close>

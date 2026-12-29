@@ -95,71 +95,32 @@ termination
 
 declare comma_round_germ.simps [simp del]
 
-text \<open>A forward witness accumulates completed sectors on the left,
-whereas the round equation associates the remaining sectors on the right.
-These equations retain the ordered germ composition when an accumulator is
-present; in particular they do not commute weights or guards.\<close>
+text \<open>Close a suffix from exactly one checked sector and its terminal.
+The evaluator keeps the forward control fold and associates the completed
+suffix to the left only at the final payload comparison.\<close>
 
-lemma comma_round_germ_accumulate_next:
+lemma comma_round_germ_suffix:
   assumes sector: "comma_sector_weighted_germ r source = P"
-    and target: "germ_target P = v"
-    and terminal: "comma_terminal_payload_at r v = T"
-    and move: "terminal_move T = Comma_Next successor"
-    and ordinary: "comma_move_kind (comma_sector_number v) (terminal_move T) \<noteq> Comma_Power_Event"
-    and advance: "comma_sector_number source < comma_sector_number successor \<and>
-      comma_sector_number successor \<le> 9"
-    and tail: "comma_round_germ r successor = (H,u,event)"
-  shows "(case comma_round_germ r source of (G,t,e) \<Rightarrow>
-      (comma_weighted_germ_then A G,t,e)) =
-    (comma_weighted_germ_then
-      (comma_weighted_germ_then A
-        (comma_weighted_germ_then P (comma_terminal_payload_weighted v T))) H,u,event)"
-  using sector target terminal move ordinary advance tail
-  by (simp only: comma_round_germ.simps[of r source] Let_def prod.case
-      comma_finite_move.case if_False if_True comma_weighted_germ_then_assoc)
-
-lemma comma_round_germ_accumulate_fork:
-  assumes sector: "comma_sector_weighted_germ r source = P"
-    and target: "germ_target P = v"
-    and terminal: "comma_terminal_payload_at r v = T"
-    and move: "terminal_move T = Comma_Fork a d"
-  shows "(case comma_round_germ r source of (G,t,e) \<Rightarrow>
-      (comma_weighted_germ_then A G,t,e)) =
-    (comma_weighted_germ_then
-      (comma_weighted_germ_then A P) (comma_terminal_payload_weighted v T),
-      v,Comma_Round_Fork a d)"
-  using sector target terminal move
-  by (simp only: comma_round_germ.simps[of r source] Let_def prod.case
-      comma_finite_move.case comma_weighted_germ_then_assoc)
-
-lemma comma_round_germ_accumulate_power:
-  assumes sector: "comma_sector_weighted_germ r source = P"
-    and target: "germ_target P = v"
-    and terminal: "comma_terminal_payload_at r v = T"
-    and move: "terminal_move T = Comma_Next successor"
-    and power: "comma_move_kind (comma_sector_number v) (terminal_move T) = Comma_Power_Event"
-  shows "(case comma_round_germ r source of (G,t,e) \<Rightarrow>
-      (comma_weighted_germ_then A G,t,e)) =
-    (comma_weighted_germ_then
-      (comma_weighted_germ_then A P) (comma_terminal_payload_weighted v T),
-      v,Comma_Round_Cross successor)"
-  using sector target terminal move power
-  by (simp only: comma_round_germ.simps[of r source] Let_def prod.case
-      comma_finite_move.case if_True comma_weighted_germ_then_assoc)
-
-lemma comma_round_germ_accumulate_landmine:
-  assumes sector: "comma_sector_weighted_germ r source = P"
-    and target: "germ_target P = v"
-    and terminal: "comma_terminal_payload_at r v = T"
-    and move: "terminal_move T = Comma_Landmine d"
-  shows "(case comma_round_germ r source of (G,t,e) \<Rightarrow>
-      (comma_weighted_germ_then A G,t,e)) =
-    (comma_weighted_germ_then
-      (comma_weighted_germ_then A P) (comma_terminal_payload_weighted v T),
-      v,Comma_Round_Landmine d)"
-  using sector target terminal move
-  by (simp only: comma_round_germ.simps[of r source] Let_def prod.case
-      comma_finite_move.case comma_weighted_germ_then_assoc)
+    and target: "germ_target P = Comma_Near f delta h"
+    and terminal: "comma_terminal_weighted_germ r (Comma_Near f delta h) = E"
+  shows "comma_round_germ r source =
+    (let v = Comma_Near f delta h; F = comma_weighted_germ_then P E;
+         m = terminal_move (comma_terminal_payload_at r v)
+     in case m of
+       Comma_Next next \<Rightarrow>
+         if comma_move_kind f m = Comma_Power_Event
+         then (F,v,Comma_Round_Cross next)
+         else if comma_sector_number source < comma_sector_number next \<and>
+                 comma_sector_number next \<le> 9
+         then (let (G,u,event) = comma_round_germ r next
+               in (comma_weighted_germ_then F G,u,event))
+         else (F,v,Comma_Round_Invalid)
+     | Comma_Fork a d \<Rightarrow> (F,v,Comma_Round_Fork a d)
+     | Comma_Landmine d \<Rightarrow> (F,v,Comma_Round_Landmine d)
+     | Comma_Invalid \<Rightarrow> (F,v,Comma_Round_Invalid))"
+  by (subst comma_round_germ.simps)
+     (simp only: Let_def sector target comma_terminal_payload_projection terminal
+       comma_sector_number.simps)
 
 lemma comma_weighted_germ_then_source:
   "germ_source (comma_weighted_germ_then A B)=germ_source A"
@@ -804,8 +765,7 @@ merges or the global winning-cycle cutover.\<close>
 
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
-    @{thms comma_round_germ_accumulate_next comma_round_germ_accumulate_fork
-      comma_round_germ_accumulate_power comma_round_germ_accumulate_landmine
+    @{thms comma_round_germ_suffix comma_weighted_germ_then_assoc
       comma_entry_weight_from_control comma_round_germ_refines comma_round_germ_literal
       comma_round_germ_control_refines comma_round_germ_complete comma_round_germ_at_most_nine_entries
       comma_weighted_germ_frontier_then comma_weighted_germ_frontier_stop
