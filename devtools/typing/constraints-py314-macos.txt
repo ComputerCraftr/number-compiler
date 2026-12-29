@@ -20,4 +20,5 @@ PyYAML==6.0.5
 ruff==0.17.8
 setuptools==84.2.1
 types-PyYAML==6.0.12.20261226
+types-setuptools==84.2.0.20261229
 typing_extensions==4.16.0

@@ -20,6 +20,9 @@ cxx_standard = native_config["CXX_STANDARD"]
 class NativeBuildExt(build_ext):
     """Set C++ language flags on the C++ driver, leaving C sources in C mode."""
 
+    # Provided by the distutils Command base at runtime.
+    dry_run: bool
+
     def build_extensions(self) -> None:
         compiler = self.compiler
         if compiler.compiler_type != "unix" or not hasattr(compiler, "compiler_so_cxx"):
