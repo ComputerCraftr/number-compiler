@@ -232,6 +232,7 @@ def verify_xor_binding_capture(
         "query_type",
         "band_type",
         "read_state",
+        "multiplier_field",
     }
     if set(seam_fields) != required_seam:
         raise ValueError("missing or unexpected XOR seam functions")
@@ -260,6 +261,7 @@ def verify_xor_binding_capture(
         query_type=seam_ast["query_type"],
         band_type=seam_ast["band_type"],
         read_state=seam_ast["read_state"],
+        multiplier_field=seam_ast["multiplier_field"],
     )
     raw_entry: object = record.get("xor_entry_ast")
     if not isinstance(raw_entry, dict):

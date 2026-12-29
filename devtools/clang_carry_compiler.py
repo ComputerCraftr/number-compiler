@@ -417,13 +417,7 @@ def select_xor_query_namespace(
     data: bytes,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
     """Select entry authority from one Clang namespace capture, preserving IDs."""
-    namespace = json.loads(data)
-    if (
-        not isinstance(namespace, dict)
-        or namespace.get("kind") != "NamespaceDecl"
-        or namespace.get("name") != "xor_rational_query"
-    ):
-        raise ValueError("expected exact XOR source namespace")
+    namespace = select_xor_declaration(data, "NamespaceDecl", "xor_rational_query")
 
     def pick(
         nodes: list[dict[str, Any]], kind: str, name: str, signature: str | None = None
@@ -513,6 +507,7 @@ def select_xor_query_namespace(
         "issue": result["issue_source"],
         "query_type": result["SourceQuery"],
         "band_type": pick(children, "CXXRecordDecl", "BandRequest"),
+        "multiplier_field": pick(methods, "FieldDecl", "multiplier_"),
         "read_state": pick(methods, "CXXRecordDecl", "ReadState"),
         "projection": pick(children, "VarDecl", "max_projection_digits"),
         "band": pick(methods, "CXXMethodDecl", "band"),

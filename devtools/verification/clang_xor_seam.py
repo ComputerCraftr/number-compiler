@@ -236,6 +236,21 @@ def _this_target(
     )
 
 
+def _this_field(node: dict[str, Any], field: dict[str, Any], *, is_const: bool) -> bool:
+    node = _strip(node)
+    children = ast_children(node)
+    expected = ("const " if is_const else "") + "xor_rational_query::Source *"
+    return (
+        node.get("kind") == "MemberExpr"
+        and node.get("name") == "multiplier_"
+        and node.get("referencedMemberDecl") == field.get("id")
+        and node.get("isArrow") is True
+        and len(children) == 1
+        and children[0].get("kind") == "CXXThisExpr"
+        and children[0].get("type", {}).get("qualType") == expected
+    )
+
+
 def _width_cast(node: dict[str, Any], source_id: str) -> bool:
     children = ast_children(node)
     if (
@@ -367,6 +382,7 @@ def verify_xor_seam(
     query_type: dict[str, Any],
     band_type: dict[str, Any],
     read_state: dict[str, Any],
+    multiplier_field: dict[str, Any],
 ) -> None:
     """Validate source-band order, selected carry join and failure before publication."""
     query_fields = _field_ids(
@@ -387,6 +403,13 @@ def verify_xor_seam(
     state_fields = _field_ids(
         read_state, "ReadState", (("out", "Band &"), ("carry", "unsigned int"))
     )
+    if (
+        multiplier_field.get("kind") != "FieldDecl"
+        or multiplier_field.get("name") != "multiplier_"
+        or multiplier_field.get("type", {}).get("qualType") != "unsigned int"
+    ):
+        raise ValueError("XOR multiplier field changed")
+    check_no_macro(multiplier_field)
     params, body = _function(issue, "FunctionDecl", "issue_source")
     names = [p.get("name") for p in params]
     if names != ["source", "query", "out"]:
@@ -466,7 +489,8 @@ def verify_xor_seam(
             raise ValueError("XOR source band call changed")
         request = _kind(call[1], "InitListExpr")
         if (
-            len(request) != 3
+            call[1].get("type", {}).get("qualType") != "BandRequest"
+            or len(request) != 3
             or not _band_slot(call[2], ids["out"], band_index)
             or not _ref(request[2], "max_tail", ids["max_tail"])
         ):
@@ -680,10 +704,7 @@ def verify_xor_seam(
         quotient, denom = _binary(ast_children(decl)[0], "/")
         multiplier, argument = _binary(quotient, "*")
         multiplier = _strip(multiplier)
-        if (
-            multiplier.get("kind") != "MemberExpr"
-            or multiplier.get("name") != "multiplier_"
-        ):
+        if not _this_field(multiplier, multiplier_field, is_const=False):
             raise ValueError("XOR carry multiplier changed")
         if extra:
             argument, one = _binary(argument, "+")
@@ -763,8 +784,7 @@ def verify_xor_seam(
         and _ref(band_args[0], "left", band_locals.get("left", ""))
         and _ref(band_args[1], "right", band_locals.get("right", ""))
         and _ref(band_args[2], "length", str(length["id"]))
-        and _strip(band_args[3]).get("kind") == "MemberExpr"
-        and _strip(band_args[3]).get("name") == "multiplier_"
+        and _this_field(band_args[3], multiplier_field, is_const=True)
         and _ref(band_args[4], "inlet", str(inlet["id"]))
     ):
         raise ValueError("XOR band selected arguments changed")

@@ -43,6 +43,35 @@ def test_actual_xor_seam_and_mutations() -> None:
     source = (root / _QUERY).read_bytes()
     namespace = clang_ast("xor_rational_query", source=_QUERY, cwd=root)
     seam = select_xor_query_namespace(json.dumps(namespace).encode())[1]
+    stream = json.dumps(namespace).encode()
+    unrelated = b'{"kind":"FunctionDecl","name":"xor_rational_query_action"}'
+    assert select_xor_query_namespace(stream + b"\n" + unrelated)[1] == seam
+    with pytest.raises(ValueError, match="expected one"):
+        select_xor_query_namespace(stream + b"\n" + stream)
+    bad_namespace = copy.deepcopy(namespace)
+    record = next(
+        node
+        for node in bad_namespace["inner"]
+        if node.get("kind") == "CXXRecordDecl" and node.get("name") == "Source"
+    )
+    target = next(
+        node for node in record["inner"] if node.get("name") == "resolve_inlet"
+    )
+    target["loc"]["file"] = "/foreign/source.hpp"
+    with pytest.raises(ValueError, match="outside namespace"):
+        select_xor_query_namespace(json.dumps(bad_namespace).encode())
+    bad_namespace = copy.deepcopy(namespace)
+    record = next(
+        node
+        for node in bad_namespace["inner"]
+        if node.get("kind") == "CXXRecordDecl" and node.get("name") == "Source"
+    )
+    target = next(
+        node for node in record["inner"] if node.get("name") == "select_output"
+    )
+    target["loc"]["offset"] = -1
+    with pytest.raises(ValueError, match="outside namespace"):
+        select_xor_query_namespace(json.dumps(bad_namespace).encode())
 
     def verify(value: dict[str, Any], text: bytes = source) -> None:
         verify_xor_seam(
@@ -56,6 +85,7 @@ def test_actual_xor_seam_and_mutations() -> None:
             query_type=value["query_type"],
             band_type=value["band_type"],
             read_state=value["read_state"],
+            multiplier_field=value["multiplier_field"],
         )
 
     verify(seam)
@@ -98,6 +128,18 @@ def test_actual_xor_seam_and_mutations() -> None:
     with pytest.raises(ValueError, match="arguments"):
         verify(changed)
     changed = copy.deepcopy(seam)
+    pending = [changed["resolve"]]
+    while pending:
+        member = pending.pop()
+        if member.get("kind") == "MemberExpr" and member.get("name") == "multiplier_":
+            break
+        pending.extend(member.get("inner", []))
+    else:
+        pytest.fail("missing multiplier in resolve_inlet")
+    member["referencedMemberDecl"] = "foreign"
+    with pytest.raises(ValueError, match="multiplier"):
+        verify(changed)
+    changed = copy.deepcopy(seam)
     _body(changed["resolve"])[6]["inner"][-1]["inner"][8]["inner"][0]["opcode"] = "!="
     with pytest.raises(ValueError):
         verify(changed)
@@ -128,6 +170,12 @@ def test_actual_xor_seam_and_mutations() -> None:
     constructor = _body(changed["issue"])[0]["inner"][0]["inner"][0]
     constructor["ctorType"]["qualType"] = "void (SourceQuery &)"
     with pytest.raises(ValueError, match="request source"):
+        verify(changed)
+    changed = copy.deepcopy(seam)
+    _body(changed["resolve"])[6]["inner"][-1]["inner"][6]["range"]["begin"][
+        "expansionLoc"
+    ] = {"offset": 0}
+    with pytest.raises(ValueError, match="macro expansion"):
         verify(changed)
     changed = copy.deepcopy(seam)
     binding = _body(changed["issue"])[0]["inner"][0]["inner"][1]["inner"][0]
