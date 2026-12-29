@@ -498,16 +498,15 @@ static string wave_tiled(const Table &tile_value, const string &seed,
                             {tile_value.multiplier_value, tick_count});
 }
 
-static optional<dense::RawDigits> select_macro(const string &seed,
-                                               Readout request, Stats &st,
-                                               dense::MacroWork &macro,
-                                               bool enable_front) {
-    const auto multiplier = request.multiplier;
-    const auto physical_ticks = static_cast<size_t>(request.ticks);
+static optional<dense::RawDigits> select_macro(const dense::WaveInput &input,
+                                               int multiplier,
+                                               dense::MacroWork &macro) {
+    const auto &seed = input.seed;
+    const auto physical_ticks = input.ticks;
     optional<dense::RawDigits> powered;
     const char *macro_option = std::getenv("NUMBER_COMPILER_REV10_MACRO");
     const char *cartier_option = std::getenv("NUMBER_COMPILER_REV10_CARTIER");
-    if (!enable_front && macro_option != nullptr &&
+    if (!input.enable_front && macro_option != nullptr &&
         string_view(macro_option) == "1") {
         dense::ReflectedSource reflected_source(seed);
         // Both optional receivers use the same source hint. Probe it once at
@@ -521,40 +520,28 @@ static optional<dense::RawDigits> select_macro(const string &seed,
             REV10_DISPATCH_EVENT(2);
             powered = multiplier == 2
                           ? dense::try_cartier_wave_numeric<2>(
-                                seed, physical_ticks, st.word_updates, macro,
+                                seed, physical_ticks, input.updates, macro,
                                 promising, &reflected_source)
                           : dense::try_cartier_wave_numeric<five_factor>(
-                                seed, physical_ticks, st.word_updates, macro,
+                                seed, physical_ticks, input.updates, macro,
                                 promising, &reflected_source);
         }
         if (promising && !powered) {
             REV10_DISPATCH_EVENT(3);
             powered = multiplier == 2
                           ? dense::try_macro_wave_numeric<2>(
-                                seed, physical_ticks, st.word_updates, macro,
+                                seed, physical_ticks, input.updates, macro,
                                 promising, &reflected_source)
                           : dense::try_macro_wave_numeric<five_factor>(
-                                seed, physical_ticks, st.word_updates, macro,
+                                seed, physical_ticks, input.updates, macro,
                                 promising, &reflected_source);
         }
     }
     return powered;
 }
-// The centered action uses the reflected coordinate. Its right-zero inlet
-// is the complete finite physical halo, and reversal restores the raw wave
-// before the residual physical gates and ordinary normalization.
-static string dense_wave(const string &seed, int multiplier, I ticks,
-                         Stats &st) {
-    const auto begin = Clock::now();
-    const auto physical_ticks = static_cast<size_t>(ticks);
-    const char *front_option =
-        std::getenv("NUMBER_COMPILER_ENABLE_REV10_FRONT");
-    const bool enable_front =
-        front_option != nullptr && string_view(front_option) == "1";
-    u64 front_table_bytes = 0;
-    dense::MacroWork macro;
-    auto powered =
-        select_macro(seed, {multiplier, ticks}, st, macro, enable_front);
+static dense::RawDigits dense_blocks(dense::WaveInput input, int multiplier,
+                                     Stats &st, dense::MacroWork &macro) {
+    auto powered = select_macro(input, multiplier, macro);
 #ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
     dispatch_test_committed = macro.committed_blocks;
     dispatch_test_resumed = macro.resumed_blocks;
@@ -563,7 +550,7 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
         ++macro.committed_blocks;
     }
 #endif
-    require(!powered || dense::completed_raw_blocks(macro, physical_ticks),
+    require(!powered || dense::completed_raw_blocks(macro, input.ticks),
             "incomplete native macro coverage");
     st.macro_hits = macro.hits;
     st.macro_joins = macro.joins;
@@ -586,8 +573,6 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
     st.macro_resumed_blocks = macro.resumed_blocks;
     st.macro_numeric_materializations = macro.numeric_materializations;
     st.macro_text_publications = macro.text_publications;
-    dense::RawDigits raw;
-    u64 peak_digit_bytes = 0;
 #ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
     dispatch_test_text_decodes = 0;
     dispatch_test_packed_fallbacks = 0;
@@ -595,38 +580,44 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
     dispatch_test_final_encodes = 0;
 #endif
     if (powered) {
-        raw = std::move(*powered);
-    } else {
-        raw = multiplier == 2 ? dense::four_tick_wave_numeric<2>({
-                                    seed,
-                                    physical_ticks,
-                                    st.word_updates,
-                                    st.front_columns,
-                                    st.front_probes,
-                                    st.train_columns,
-                                    st.train_words_skipped,
-                                    st.train_ready_lookups,
-                                    front_table_bytes,
-                                    st.setup_ms,
-                                    enable_front,
-                                })
-                              : dense::four_tick_wave_numeric<five_factor>({
-                                    seed,
-                                    physical_ticks,
-                                    st.word_updates,
-                                    st.front_columns,
-                                    st.front_probes,
-                                    st.train_columns,
-                                    st.train_words_skipped,
-                                    st.train_ready_lookups,
-                                    front_table_bytes,
-                                    st.setup_ms,
-                                    enable_front,
-                                });
-#ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
-        ++dispatch_test_packed_fallbacks;
-#endif
+        return std::move(*powered);
     }
+#ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
+    ++dispatch_test_packed_fallbacks;
+#endif
+    return multiplier == 2 ? dense::four_tick_wave_numeric<2>(input)
+                           : dense::four_tick_wave_numeric<five_factor>(input);
+}
+
+// The centered action uses the reflected coordinate. Its right-zero inlet
+// is the complete finite physical halo, and reversal restores the raw wave
+// before the residual physical gates and ordinary normalization.
+static string dense_wave(const string &seed, int multiplier, I ticks,
+                         Stats &st) {
+    const auto begin = Clock::now();
+    const auto physical_ticks = static_cast<size_t>(ticks);
+    const char *front_option =
+        std::getenv("NUMBER_COMPILER_ENABLE_REV10_FRONT");
+    const bool enable_front =
+        front_option != nullptr && string_view(front_option) == "1";
+    u64 front_table_bytes = 0;
+    dense::MacroWork macro;
+    auto raw = dense_blocks(
+        {
+            seed,
+            physical_ticks,
+            st.word_updates,
+            st.front_columns,
+            st.front_probes,
+            st.train_columns,
+            st.train_words_skipped,
+            st.train_ready_lookups,
+            front_table_bytes,
+            st.setup_ms,
+            enable_front,
+        },
+        multiplier, st, macro);
+    u64 peak_digit_bytes = 0;
     reverse(raw.begin(), raw.end());
     const auto prior_capacity = raw.capacity();
     raw.reserve(seed.size() + physical_ticks);
