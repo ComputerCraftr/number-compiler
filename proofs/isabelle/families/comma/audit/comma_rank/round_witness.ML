@@ -325,13 +325,16 @@ struct
           comma_form_pullback.simps comma_prefix_chart.simps
           comma_occurrence_guards.simps comma_lift_event_guard.simps}
       (* Proof normalization keeps the semantic predicates opaque. It can only
-         rewrite certified payload equations and concrete record selectors. *)
+         rewrite certified payload equations and concrete record selectors.
+         The canonical control projection additionally needs tuple elimination
+         and natural subtraction for the crossing inspection unit. *)
       val proof_ctxt = put_simpset HOL_basic_ss ctxt |> Simplifier.add_simps
-        @{thms simp_thms comma_weighted_germ.select_convs
+        @{thms simp_thms prod.case comma_weighted_germ.select_convs
           comma_weight_expression.select_convs comma_terminal_payload.select_convs
           comma_weighted_germ_then_source comma_germ_then_target comma_germ_then_controls
           comma_round_germ_control_def comma_round_inspection_units.simps
-          add_0_left add_0_right numeral_plus_numeral add_numeral_special}
+          add_0_left add_0_right numeral_plus_numeral add_numeral_special
+          diff_nat_numeral nat_numeral_diff_1 diff_zero}
       fun normalize_payload rules facts term =
         (normalization_calls := !normalization_calls + 1;
          certify (measured normalization_elapsed
