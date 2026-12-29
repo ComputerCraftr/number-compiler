@@ -6,28 +6,43 @@
 #include <string>
 #include <vector>
 
+namespace {
+constexpr int kArgumentCount = 5;
+constexpr int kFiveMultiplier = 5;
+constexpr int kMaximumTicks = 4097;
+constexpr int kDenominator73 = 73;
+constexpr int kDenominator137 = 137;
+constexpr int kMaximumRepeats = 16385;
+constexpr std::size_t kPeriodDigits = 8;
+constexpr int kPeriodNumerator = 99999999;
+constexpr int kLastPeriodIndex = 7;
+constexpr int kDecimalRadix = 10;
+constexpr std::size_t kReservedDigits = 140000;
+} // namespace
+
 int main(int argc, char **argv) try {
-    if (argc != 5) {
+    if (argc != kArgumentCount) {
         return 2;
     }
     const int multiplier = std::stoi(argv[1]);
     const int ticks = std::stoi(argv[2]);
     const int denominator = std::stoi(argv[3]);
     const int repeats = std::stoi(argv[4]);
-    if ((multiplier != 2 && multiplier != 5) || ticks < 0 || ticks > 4097 ||
-        (denominator != 73 && denominator != 137) || repeats < 1 ||
-        repeats > 16385) {
+    if ((multiplier != 2 && multiplier != kFiveMultiplier) || ticks < 0 ||
+        ticks > kMaximumTicks ||
+        (denominator != kDenominator73 && denominator != kDenominator137) ||
+        repeats < 1 || repeats > kMaximumRepeats) {
         return 2;
     }
-    std::array<unsigned char, 8> word{};
-    int unit = 99999999 / denominator;
-    for (int index = 7; index >= 0; --index) {
+    std::array<unsigned char, kPeriodDigits> word{};
+    int unit = kPeriodNumerator / denominator;
+    for (int index = kLastPeriodIndex; index >= 0; --index) {
         word[static_cast<std::size_t>(index)] =
-            static_cast<unsigned char>(unit % 10);
-        unit /= 10;
+            static_cast<unsigned char>(unit % kDecimalRadix);
+        unit /= kDecimalRadix;
     }
     std::vector<unsigned char> old;
-    old.reserve(140000);
+    old.reserve(kReservedDigits);
     for (int repeat = 0; repeat < repeats; ++repeat) {
         for (const auto digit : word) {
             old.push_back(digit);
@@ -38,18 +53,18 @@ int main(int argc, char **argv) try {
         old.pop_back();
     }
     std::vector<unsigned char> next;
-    next.reserve(140000);
+    next.reserve(kReservedDigits);
     for (int tick = 0; tick < ticks; ++tick) {
         next.clear();
         int carry = 0;
         for (auto digit = old.rbegin(); digit != old.rend(); ++digit) {
             const int value = (multiplier * *digit) + carry;
-            next.push_back(static_cast<unsigned char>(value % 10));
-            carry = value / 10;
+            next.push_back(static_cast<unsigned char>(value % kDecimalRadix));
+            carry = value / kDecimalRadix;
         }
         while (carry != 0) {
-            next.push_back(static_cast<unsigned char>(carry % 10));
-            carry /= 10;
+            next.push_back(static_cast<unsigned char>(carry % kDecimalRadix));
+            carry /= kDecimalRadix;
         }
         while (next.size() > 1 && next.back() == 0) {
             next.pop_back();

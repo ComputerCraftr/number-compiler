@@ -7,7 +7,10 @@
 #include "unsigned_limbs.hpp"
 
 int main() {
-    using namespace number_compiler::native;
+    using number_compiler::native::add;
+    using number_compiler::native::Limb;
+    using number_compiler::native::multiply_add;
+    using number_compiler::native::subtract;
     constexpr Limb values[] = {
         0,
         1,

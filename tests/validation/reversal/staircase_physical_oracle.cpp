@@ -3,6 +3,10 @@
 #include <iostream>
 #include <vector>
 
+namespace {
+constexpr int decimal_radix = 10;
+}
+
 int main() try {
     constexpr std::size_t source_tick = 18'272;
     constexpr std::size_t target_tick = 18'294;
@@ -28,8 +32,8 @@ int main() try {
         int carry = 0;
         for (std::size_t column = 0; column < width; ++column) {
             const int value = (2 * row[width - 1 - column]) + carry;
-            next[column] = static_cast<unsigned char>(value % 10);
-            carry = value / 10;
+            next[column] = static_cast<unsigned char>(value % decimal_radix);
+            carry = value / decimal_radix;
         }
         if (carry != 0) {
             next[width++] = static_cast<unsigned char>(carry);

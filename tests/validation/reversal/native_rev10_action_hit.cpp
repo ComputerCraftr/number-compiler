@@ -9,8 +9,13 @@
 #include <string>
 
 template <int M> void check_action() {
-    using namespace reflected_multiply::dense;
-    using namespace reflected_multiply::dense::macro_detail;
+    using reflected_multiply::dense::digitplanes;
+    using reflected_multiply::dense::MacroWork;
+    using reflected_multiply::dense::RawDigits;
+    using reflected_multiply::dense::macro_detail::Bank;
+    using reflected_multiply::dense::macro_detail::decode;
+    using reflected_multiply::dense::macro_detail::encode;
+    using reflected_multiply::dense::macro_detail::Port;
     const std::string source = "10293847561029384756102938475612";
     MacroWork work;
     std::uint64_t updates = 0;
@@ -22,9 +27,13 @@ template <int M> void check_action() {
     auto expected_state = decode<M>(inlet);
     std::string expected = source;
     for (char &digit : expected) {
-        digit =
-            static_cast<char>('0' + digitplanes<M>({expected_state, digit - '0',
-                                                    lanes, true, false}));
+        digit = static_cast<char>('0' + digitplanes<M>({
+                                            expected_state,
+                                            digit - '0',
+                                            lanes,
+                                            true,
+                                            false,
+                                        }));
     }
     RawDigits result;
     bank.append_numeric(first.output, result);
@@ -35,7 +44,9 @@ template <int M> void check_action() {
         first.outlet != encode<M>(expected_state, lanes)) {
         throw std::runtime_error("action differs from sequential ports");
     }
-    const auto joins = work.joins, leaves = work.leaves, prior = updates;
+    const auto joins = work.joins;
+    const auto leaves = work.leaves;
+    const auto prior = updates;
     const auto second = bank.apply(root, inlet, lanes);
     if (second.output != first.output || second.outlet != first.outlet ||
         work.hits == 0 || work.joins != joins || work.leaves != leaves ||
@@ -48,9 +59,13 @@ template <int M> void check_action() {
     auto alternate_state = decode<M>(changed);
     expected = source;
     for (char &digit : expected) {
-        digit = static_cast<char>(
-            '0' +
-            digitplanes<M>({alternate_state, digit - '0', lanes, true, false}));
+        digit = static_cast<char>('0' + digitplanes<M>({
+                                            alternate_state,
+                                            digit - '0',
+                                            lanes,
+                                            true,
+                                            false,
+                                        }));
     }
     result.clear();
     bank.append_numeric(alternate.output, result);
@@ -63,7 +78,8 @@ template <int M> void check_action() {
 
 int main() try {
     check_action<2>();
-    check_action<5>();
+    constexpr int half_radix = 5;
+    check_action<half_radix>();
     std::cout << "complete actions preserve ports and skip descendants\n";
 } catch (const std::exception &error) {
     std::cerr << error.what() << '\n';

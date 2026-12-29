@@ -14,6 +14,20 @@ constexpr int operations_failure = 5;
 
 namespace source = number_compiler::native::certified_e;
 
+static void emit_fraction(bool accepted, unsigned width,
+                          const std::array<std::uint8_t, capacity> &digits) {
+    if (width == 0U || !accepted) {
+        std::cout << '-';
+    } else {
+        std::cout << std::hex;
+        for (unsigned index = 0; index < width; ++index) {
+            std::cout << static_cast<unsigned>(digits[index]);
+        }
+        std::cout << std::dec;
+    }
+    std::cout << '\n';
+}
+
 static int check_refinement() {
     for (const unsigned offset : std::array{0U, 120U, 4095U}) {
         for (const unsigned radix : std::array{6U, 8U, 10U, 14U}) {
@@ -34,16 +48,7 @@ static int check_refinement() {
                           << ' '
                           << context.factorial_steps - prior.factorial_steps
                           << ' ';
-                if (width == 0U || !accepted) {
-                    std::cout << '-';
-                } else {
-                    std::cout << std::hex;
-                    for (unsigned index = 0; index < width; ++index) {
-                        std::cout << static_cast<unsigned>(digits[index]);
-                    }
-                    std::cout << std::dec;
-                }
-                std::cout << '\n';
+                emit_fraction(accepted, width, digits);
                 if (!accepted &&
                     (context.refinements != prior.refinements ||
                      context.stats.divisions != prior.stats.divisions ||

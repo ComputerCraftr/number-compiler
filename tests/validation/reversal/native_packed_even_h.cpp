@@ -16,10 +16,13 @@ int carry_digit(int digit, int radix, int multiplier) {
     return multiplier * digit / radix;
 }
 reflected_multiply::packed_even_h::Pair
-literal_pair(int previous, int current, int radix, int multiplier) {
+literal_pair(const reflected_multiply::packed_even_h::PairInput &input) {
+    const auto [previous, current, radix, multiplier] = input;
     const int divisor = radix / multiplier;
-    const int lp = previous % radix, hp = previous / radix;
-    const int lo = current % radix, hi = current / radix;
+    const int lp = previous % radix;
+    const int hp = previous / radix;
+    const int lo = current % radix;
+    const int hi = current / radix;
     const int before =
         step_digit(hp, carry_digit(lp, radix, multiplier), radix, multiplier);
     const int first =
@@ -46,35 +49,22 @@ literal_pair(int previous, int current, int radix, int multiplier) {
         },
     };
 }
+void check_port(const reflected_multiply::packed_even_h::Port &actual,
+                const reflected_multiply::packed_even_h::Port &expected) {
+    assert(actual.c1 == expected.c1 && actual.c2 == expected.c2);
+    assert(actual.r1 == expected.r1 && actual.r2 == expected.r2);
+}
 void check_pair(int radix, int multiplier) {
     const int divisor = radix / multiplier;
     for (int previous = 0; previous < radix * radix; ++previous) {
         for (int current = 0; current < radix * radix; ++current) {
-            const int lp = previous % radix, hp = previous / radix;
-            const int lo = current % radix, hi = current / radix;
-            const int before = step_digit(
-                hp, carry_digit(lp, radix, multiplier), radix, multiplier);
-            const int first = step_digit(lo, carry_digit(hp, radix, multiplier),
-                                         radix, multiplier);
-            const int second = step_digit(
-                hi, carry_digit(lo, radix, multiplier), radix, multiplier);
-            const int low =
-                step_digit(before, carry_digit(first, radix, multiplier), radix,
-                           multiplier);
-            const int high =
-                step_digit(first, carry_digit(second, radix, multiplier), radix,
-                           multiplier);
+            const auto expected =
+                literal_pair({previous, current, radix, multiplier});
             const auto actual = reflected_multiply::packed_even_h::pair(
                 {previous, current, radix, multiplier});
-            assert(actual.cell == low + (radix * high));
-            assert(actual.low.c1 == carry_digit(hp, radix, multiplier));
-            assert(actual.low.c2 == carry_digit(first, radix, multiplier));
-            assert(actual.low.r1 == hp % divisor &&
-                   actual.low.r2 == before % divisor);
-            assert(actual.high.c1 == carry_digit(lo, radix, multiplier));
-            assert(actual.high.c2 == carry_digit(second, radix, multiplier));
-            assert(actual.high.r1 == lo % divisor &&
-                   actual.high.r2 == first % divisor);
+            assert(actual.cell == expected.cell);
+            check_port(actual.low, expected.low);
+            check_port(actual.high, expected.high);
             const auto encoded = reflected_multiply::packed_even_h::token(
                 actual.low, multiplier, divisor);
             const auto decoded = reflected_multiply::packed_even_h::decode(
@@ -102,7 +92,7 @@ void check_ring(int radix, int multiplier) {
             const auto prior = static_cast<unsigned char>(
                 current[(index + current.size() - 1) % current.size()]);
             const auto value = static_cast<unsigned char>(current[index]);
-            const auto action = literal_pair(prior, value, radix, multiplier);
+            const auto action = literal_pair({prior, value, radix, multiplier});
             const int divisor = radix / multiplier;
             const auto encode = [multiplier, divisor](const auto &port) {
                 return (((((port.c1 * multiplier) + port.c2) * divisor) +
@@ -143,9 +133,11 @@ int main() try {
         check_pair(radix, multiplier);
         check_ring(radix, multiplier);
     }
+    constexpr int nondivisible_radix = 6;
     bool refused = false;
     try {
-        (void)reflected_multiply::packed_even_h_batch("\x01", 6, 4, 1, 2);
+        (void)reflected_multiply::packed_even_h_batch(
+            "\x01", nondivisible_radix, 4, 1, 2);
     } catch (const std::invalid_argument &) {
         refused = true;
     }

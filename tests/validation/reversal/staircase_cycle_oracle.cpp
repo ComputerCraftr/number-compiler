@@ -7,12 +7,30 @@ using Word = std::uint64_t;
 constexpr Word modulus = 9'999'999'999;
 constexpr Word anchor = 9'876'543'210;
 constexpr Word period = 39'591'935;
+constexpr int decimal_digits = 10;
+constexpr Word decimal_radix = 10;
+constexpr Word first_checkpoint_phase = 4'317'223;
+constexpr Word first_checkpoint_value = 6'158'370'492;
+constexpr Word symmetry_checkpoint_phase = 19'795'968;
+constexpr Word symmetry_checkpoint_value = 7'531'964'208;
+constexpr Word third_checkpoint_phase = 24'113'190;
+constexpr Word third_checkpoint_value = 5'296'307'418;
+constexpr int symmetry_applications = 43;
+constexpr Word final_symmetry_value = 1'261'089'144;
+enum ExitCode {
+    early_cycle = 1,
+    first_mismatch,
+    symmetry_mismatch,
+    third_mismatch,
+    cycle_mismatch,
+    final_mismatch,
+};
 
 Word reversed(Word value) {
     Word result = 0;
-    for (int digit = 0; digit < 10; ++digit) {
-        result = (10 * result) + (value % 10);
-        value /= 10;
+    for (int digit = 0; digit < decimal_digits; ++digit) {
+        result = (decimal_radix * result) + (value % decimal_radix);
+        value /= decimal_radix;
     }
     return result;
 }
@@ -22,7 +40,9 @@ Word sheet(Word value) {
     return reversed(value >= modulus ? value - modulus : value);
 }
 
-Word symmetry(Word value) { return (10 * (modulus - sheet(value))) % modulus; }
+Word symmetry(Word value) {
+    return (decimal_radix * (modulus - sheet(value))) % modulus;
+}
 } // namespace
 
 int main() {
@@ -30,27 +50,31 @@ int main() {
     for (Word phase = 1; phase <= period; ++phase) {
         current = sheet(sheet(current));
         if (current == anchor && phase != period) {
-            return 1;
+            return early_cycle;
         }
-        if (phase == 4'317'223 && current != 6'158'370'492) {
-            return 2;
+        if (phase == first_checkpoint_phase &&
+            current != first_checkpoint_value) {
+            return first_mismatch;
         }
-        if (phase == 19'795'968 &&
-            (current != 7'531'964'208 || current != symmetry(anchor))) {
-            return 3;
+        if (phase == symmetry_checkpoint_phase &&
+            (current != symmetry_checkpoint_value ||
+             current != symmetry(anchor))) {
+            return symmetry_mismatch;
         }
-        if (phase == 24'113'190 && current != 5'296'307'418) {
-            return 4;
+        if (phase == third_checkpoint_phase &&
+            current != third_checkpoint_value) {
+            return third_mismatch;
         }
     }
     if (current != anchor) {
-        return 5;
+        return cycle_mismatch;
     }
-    for (int sheet_index = 0; sheet_index < 43; ++sheet_index) {
+    for (int sheet_index = 0; sheet_index < symmetry_applications;
+         ++sheet_index) {
         current = symmetry(current);
     }
-    if (current != 1'261'089'144) {
-        return 6;
+    if (current != final_symmetry_value) {
+        return final_mismatch;
     }
     std::cout << period << '\n';
 }
