@@ -305,4 +305,89 @@ def test_physical_cf_flags_require_their_observation_and_are_family_scoped(
     with pytest.raises(SystemExit) as help_2rev6:
         main(["2rev6", "--help"], shared_cache=False)
     assert help_2rev6.value.code == 0
-    assert "--continued-fraction-physical-cut" not in capsys.readouterr().out
+    assert "--continued-fraction-physical-cut" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("family", "seed", "radix", "multiplier"),
+    (
+        ("5rev10", "1/7", 10, 5),
+        ("2rev6", "3/5", 6, 2),
+        ("3rev6", "2/5", 6, 3),
+        ("2rev14", "1/3", 14, 2),
+    ),
+)
+def test_registered_multiply_physical_cf_uses_literal_cut(
+    family: str,
+    seed: str,
+    radix: int,
+    multiplier: int,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from number_compiler.arithmetic.fields.backward_radix import (
+        paired_rational_second_cut,
+    )
+
+    args = _physical_args(seed, 12)
+    args[0] = family
+    source = Fraction(seed)
+    issued = paired_rational_second_cut(
+        source,
+        radix,
+        multiplier,
+        12,
+        12,
+        max_period=12,
+        max_state_bits=4096,
+        max_work=1_000_000_000,
+    )
+    whole = source.numerator // source.denominator
+    width = 0
+    while whole:
+        whole //= radix
+        width += 1
+    physical = source.numerator * radix**12 // source.denominator
+    first = 0
+    for _ in range(width + 12):
+        physical, digit = divmod(physical, radix)
+        first = first * radix + digit
+    first *= multiplier
+    second = 0
+    while first:
+        first, digit = divmod(first, radix)
+        second = second * radix + digit
+    assert issued.value == Fraction(multiplier * second, radix**12)
+    assert issued.lower <= issued.value < issued.upper
+    assert main(args, shared_cache=False) == 0
+    packet = json.loads(capsys.readouterr().out)
+    info = packet["info"]["arithmetic.continued-fraction"]
+    assert packet["family"] == family
+    assert info["coefficients"] == [issued.value.numerator // issued.value.denominator]
+    assert info["first_width"] == issued.first.first_width
+    assert info["first_side"] == issued.first.approach
+    assert info["endpoint_side"] == issued.endpoint_side
+    assert info["work_used"] == issued.work_used > 0
+    args[args.index("--continued-fraction-max-work") + 1] = "1"
+    assert main(args, shared_cache=False) == 2
+    assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
+
+
+def test_other_multiply_cf_refuses_wrong_source_and_unfunded_tick_before_acquisition(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from unittest.mock import patch
+
+    with patch(
+        "number_compiler.arithmetic.fields.backward_radix.paired_rational_radix_source"
+    ) as acquire:
+        for seed in ("1/2", "2", "sqrt(2)"):
+            args = _physical_args(seed, 12)
+            args[0] = "5rev10"
+            assert main(args, shared_cache=False) == 2
+            assert capsys.readouterr().err
+        args = _physical_args("1/7", 12)
+        args[0] = "5rev10"
+        args[args.index("--nth") + 1] = "4"
+        assert main(args, shared_cache=False) == 2
+        assert capsys.readouterr().err
+        acquire.assert_not_called()

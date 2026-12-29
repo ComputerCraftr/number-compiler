@@ -3,6 +3,7 @@
 from dataclasses import fields, replace
 
 from number_compiler.api.cli_types import FiveReverseObservationOptions
+from number_compiler.api.continued_fraction_options import PHYSICAL_CF_OPTIONS
 from number_compiler.api.family_types import (
     SPATIAL_BAND_FIELDS,
     SPATIAL_BAND_OPTIONS,
@@ -80,6 +81,7 @@ def five_reverse_spec(modulus: OptionSpec, dyadic_bits: OptionSpec) -> FamilySpe
             IndexUnit.ITERATIONS,
             ("seed",),
             (
+                ObservationId.ARITHMETIC_CONTINUED_FRACTION,
                 ObservationId.METRICS,
                 ObservationId.TEMPORAL_BANK,
                 ObservationId.TEMPORAL_SCC,
@@ -147,6 +149,7 @@ def five_reverse_spec(modulus: OptionSpec, dyadic_bits: OptionSpec) -> FamilySpe
             ),
         ),
         observer_options=(
+            *PHYSICAL_CF_OPTIONS,
             *RADIX_WORK_OPTIONS,
             MULTIPLY_SEED,
             ("modulus", modulus),

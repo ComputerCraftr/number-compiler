@@ -496,14 +496,21 @@ def parse_request(
                 args, route, capabilities[route.family]
             )
             return replace(oeis_request, public_name=public_name)
-        if demanded_family is FamilyId.DOUBLE_REVERSE and (
-            ObservationId.ARITHMETIC_CONTINUED_FRACTION in args.info
-            or any(
-                name.startswith("continued_fraction_")
-                for name in getattr(args, "_specified", {})
+        if (
+            demanded_family is not None
+            and any(
+                name == "continued_fraction_physical_cut"
+                for name, _ in capabilities[demanded_family].observer_options
+            )
+            and (
+                ObservationId.ARITHMETIC_CONTINUED_FRACTION in args.info
+                or any(
+                    name.startswith("continued_fraction_")
+                    for name in getattr(args, "_specified", {})
+                )
             )
         ):
-            return y1_cf_request(args, bounded_index)
+            return y1_cf_request(args, bounded_index, demanded_family)
         args._admitted_nth = admit_marked_tick(args, demanded_family, bounded_index)
         if demanded_family is FamilyId.XOR2REV8 or demanded_family is FamilyId.XOR3REV8:
             normalize_xor_ordinary_seed(args)

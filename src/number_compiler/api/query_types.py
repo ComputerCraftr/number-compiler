@@ -64,6 +64,7 @@ class DoubleReverseTermQuery:
     max_steps: int = 4096
     max_state_bits: int = 4096
 
+    radix: ClassVar[int] = 10
     multiplier: ClassVar[int] = 2
     family: ClassVar[FamilyId] = FamilyId.DOUBLE_REVERSE
     selector: ClassVar[SelectorId] = SelectorId.NTH
@@ -91,6 +92,7 @@ class FiveReverseTermQuery:
     max_steps: int = 4096
     max_state_bits: int = 4096
 
+    radix: ClassVar[int] = 10
     multiplier: ClassVar[int] = 5
     family: ClassVar[FamilyId] = FamilyId.FIVE_REVERSE
     selector: ClassVar[SelectorId] = SelectorId.NTH
@@ -441,19 +443,19 @@ __all__ = [
     "CollatzTermQuery",
     "CommaTermQuery",
     "DoubleReverseTermQuery",
-    "FiveReverseTermQuery",
-    "Xor2Rev8TermQuery",
-    "Xor3Rev8TermQuery",
     "ExecutionQuery",
-    "FirstPalindromeQuery",
-    "Rule60TermQuery",
-    "Rule90TermQuery",
     "FermatTermQuery",
+    "FirstPalindromeQuery",
+    "FiveReverseTermQuery",
     "MersenneTermQuery",
     "PrimeTermQuery",
     "QueryOptionError",
     "ReverseAddTermQuery",
+    "Rule60TermQuery",
+    "Rule90TermQuery",
     "TermQuery",
+    "Xor2Rev8TermQuery",
+    "Xor3Rev8TermQuery",
     "is_term_query",
     "require_query_integer",
 ]

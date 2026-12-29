@@ -5,7 +5,7 @@ from dataclasses import replace
 
 from number_compiler.api.cli_types import DoubleReverseObservationOptions
 from number_compiler.api.continued_fraction_options import (
-    CONTINUED_FRACTION_MAX_COEFFICIENTS,
+    PHYSICAL_CF_OPTIONS,
 )
 from number_compiler.api.family_observation_views import family_observation_views
 from number_compiler.api.family_types import (
@@ -105,44 +105,7 @@ def double_reverse_spec(
         observer_options=(
             MULTIPLY_SEED,
             *PHASE_OPTIONS,
-            CONTINUED_FRACTION_MAX_COEFFICIENTS,
-            *(
-                (
-                    name,
-                    OptionSpec(
-                        default,
-                        (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
-                        help=help_text,
-                    ),
-                )
-                for name, default, help_text in (
-                    (
-                        "continued_fraction_source_digits",
-                        None,
-                        "decimal source digits for the sqrt(8) Y1 CF",
-                    ),
-                    (
-                        "continued_fraction_coefficients",
-                        None,
-                        "number of guarded Y1 CF coefficients",
-                    ),
-                    (
-                        "continued_fraction_max_source_digits",
-                        512,
-                        "maximum charged source digits",
-                    ),
-                    (
-                        "continued_fraction_physical_cut",
-                        None,
-                        "explicit radix-fraction cut for a physical rational CF bracket",
-                    ),
-                    (
-                        "continued_fraction_max_work",
-                        None,
-                        "maximum work for the explicit physical rational CF cut",
-                    ),
-                )
-            ),
+            *PHYSICAL_CF_OPTIONS,
             *(
                 (
                     name,

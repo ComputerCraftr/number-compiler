@@ -15,6 +15,7 @@ from number_compiler.api.cli_types import PresentationOptions
 from number_compiler.api.json_output import json_integers
 from number_compiler.api.observation_types import IndexUnit, ObservationId, OutputFormat
 from number_compiler.api.output_schema import JsonValue, query_result
+from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 
@@ -77,6 +78,7 @@ class RationalCutCFRequest:
     max_state_bits: int
     max_work: int
     presentation: PresentationOptions
+    family: FamilyId = FamilyId.DOUBLE_REVERSE
 
     def __post_init__(self) -> None:
         if type(self.source) is not Fraction or self.source < 0:
@@ -113,9 +115,10 @@ class RationalCutCFRequest:
             raise BudgetExhausted(
                 "physical CF source and coefficient demand exceed --max-output-bits"
             )
+        radix, _ = _multiply_family(self.family)
         if (
             self.source.numerator % self.source.denominator == 0
-            or gcd(self.source.denominator, 10) != 1
+            or gcd(self.source.denominator, radix) != 1
         ):
             raise ValueError(
                 "physical CF cut requires a purely periodic rational fraction"
@@ -128,6 +131,26 @@ class RationalCutCFRequest:
             raise ValueError(
                 "physical CF cut requires --no-value and value or JSON output"
             )
+
+
+def _multiply_family(family: FamilyId) -> tuple[int, int]:
+    """Resolve geometry from the registered multiply query, not a CLI argument."""
+    from number_compiler.api.family_registry import family_spec
+
+    if type(family) is not FamilyId:
+        raise ValueError("physical CF requires a registered multiply family")
+    spec = family_spec(family)
+    query = spec.query_type
+    radix = getattr(query, "radix", None)
+    multiplier = getattr(query, "multiplier", None)
+    if (
+        ObservationId.ARITHMETIC_CONTINUED_FRACTION not in spec.nth_info
+        or type(radix) is not int
+        or type(multiplier) is not int
+        or not 2 <= multiplier < radix
+    ):
+        raise ValueError("physical CF requires a registered multiply family")
+    return radix, multiplier
 
 
 @dataclass(slots=True)
@@ -212,7 +235,7 @@ def _cf_arguments(
 
 
 def _rational_cut_cf_request(
-    args: argparse.Namespace, bounded_index: Callable[[str, int], int]
+    args: argparse.Namespace, bounded_index: Callable[[str, int], int], family: FamilyId
 ) -> RationalCutCFRequest:
     _check_cf_flags(
         args,
@@ -236,6 +259,7 @@ def _rational_cut_cf_request(
         common.max_state_bits,
         args.continued_fraction_max_work,
         common.presentation,
+        family,
     )
 
 
@@ -247,11 +271,12 @@ def execute_rational_cut_cf(request: RationalCutCFRequest) -> int:
     )
 
     budget = CFReadoutBudget(request.max_source_digits, request.max_coefficients)
+    radix, multiplier = _multiply_family(request.family)
     source = _RecordedRationalCut(
         PairedRationalCFSource(
             request.source,
-            10,
-            2,
+            radix,
+            multiplier,
             request.cut,
             request.cut,
             request.max_state_bits,
@@ -280,6 +305,7 @@ def execute_rational_cut_cf(request: RationalCutCFRequest) -> int:
             "endpoint_side": None if issued is None else issued.endpoint_side,
             "work_used": 0 if issued is None else issued.work_used,
         },
+        family=request.family,
         source_output_bits=(
             request.source.numerator.bit_length()
             + request.source.denominator.bit_length()
@@ -288,12 +314,16 @@ def execute_rational_cut_cf(request: RationalCutCFRequest) -> int:
 
 
 def y1_cf_request(
-    args: argparse.Namespace, bounded_index: Callable[[str, int], int]
+    args: argparse.Namespace,
+    bounded_index: Callable[[str, int], int],
+    family: FamilyId = FamilyId.DOUBLE_REVERSE,
 ) -> Y1CFRequest | RationalCutCFRequest:
     """Reject other sources, coordinates, mixed observations and unfunded work."""
     if "continued_fraction_physical_cut" in getattr(args, "_specified", {}):
-        return _rational_cut_cf_request(args, bounded_index)
+        return _rational_cut_cf_request(args, bounded_index, family)
     _check_cf_flags(args, frozenset())
+    if family is not FamilyId.DOUBLE_REVERSE:
+        raise ValueError("physical CF cut is required for this family")
     from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
     if (
@@ -340,6 +370,7 @@ def _emit_cf_observation(
     label: str,
     source_info: dict[str, JsonValue],
     *,
+    family: FamilyId = FamilyId.DOUBLE_REVERSE,
     source_output_bits: int = 0,
 ) -> int:
     if (
@@ -359,7 +390,7 @@ def _emit_cf_observation(
         }
     }
     packet = query_result(
-        family="2rev10",
+        family=family.value,
         index=2,
         index_unit=IndexUnit.ITERATIONS.value,
         output_base=10,

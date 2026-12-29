@@ -1,6 +1,7 @@
 """Registry declarations for bounded ordinary even-radix reversal."""
 
 from number_compiler.api.cli_types import InformationOptions
+from number_compiler.api.continued_fraction_options import PHYSICAL_CF_OPTIONS
 from number_compiler.api.family_types import (
     MARKED_BAND_OPTIONS,
     AdapterBinding,
@@ -31,7 +32,14 @@ def specs() -> tuple[FamilySpec, FamilySpec, FamilySpec]:
         | type[TwoReverseFourteenTermQuery],
     ) -> FamilySpec:
         return FamilySpec(
-            FamilyCapability(IndexUnit.ITERATIONS, ("seed",), (ObservationId.METRICS,)),
+            FamilyCapability(
+                IndexUnit.ITERATIONS,
+                ("seed",),
+                (
+                    ObservationId.METRICS,
+                    ObservationId.ARITHMETIC_CONTINUED_FRACTION,
+                ),
+            ),
             query,
             AdapterBinding("number_compiler.api.projections.even_reverse", "project"),
             ObservationAdapterBinding(
@@ -43,6 +51,7 @@ def specs() -> tuple[FamilySpec, FamilySpec, FamilySpec]:
             output_bound=SizeBound.MULTIPLY_REVERSE,
             term_observation=ObservationValueBinding(InformationOptions),
             observer_options=(
+                *PHYSICAL_CF_OPTIONS,
                 *RADIX_WORK_OPTIONS,
                 *MARKED_BAND_OPTIONS,
                 MULTIPLY_SEED,
