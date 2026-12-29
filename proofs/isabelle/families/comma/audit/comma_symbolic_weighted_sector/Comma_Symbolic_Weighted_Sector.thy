@@ -233,42 +233,47 @@ proof (induction p source rule: comma_source_round_descriptor.induct[case_names 
   obtain n t where sector: "comma_sector_control ?r source = (n,t)"
     by (cases "comma_sector_control ?r source") auto
   have target: "t = comma_decisive_sector_target ?r source"
-    using comma_symbolic_weighted_sector_target[OF step.prems, of ?r]
-      comma_sector_weighted_germ_fields(2)[of ?r source] sector by simp
-  obtain move where packet: "comma_decisive_endpoint_packet ?r source = (t,move)"
-    by (cases "comma_decisive_endpoint_packet ?r source")
-      (auto simp: comma_decisive_endpoint_packet_def Let_def target)
-  have finite: "comma_finite_step ?r t = move"
-    using packet by (simp add: comma_decisive_endpoint_packet_def Let_def comma_fast_step_correct)
+    by (simp only: comma_decisive_sector_target_refines_fast[OF step.prems]
+        comma_fast_sector_target_correct comma_fast_sector_refines[OF step.prems]
+        sector snd_conv)
+  let ?move = "comma_finite_step ?r t"
+  have packet: "comma_decisive_endpoint_packet ?r source = (t,?move)"
+    by (simp only: comma_decisive_endpoint_packet_def Let_def
+        target[symmetric] mod_mod_trivial comma_fast_step_correct)
   have valid_t: "comma_round_admitted t"
     by (rule comma_sector_control_admitted[OF step.prems sector])
   have close: "comma_round_close ?r source =
     (case comma_round_close ?r t of (k,u,e) \<Rightarrow> (n+k,u,e))"
     by (rule comma_sector_control_expand[OF sector])
   show ?case
-  proof (cases move)
+  proof (cases "?move")
     case (Comma_Next successor)
-    have next: "comma_round_admitted successor"
-      by (rule comma_round_next_admitted[OF valid_t]) (use finite Comma_Next in simp)
+    have admitted_next: "comma_round_admitted successor"
+      by (rule comma_round_next_admitted[OF valid_t Comma_Next])
     show ?thesis
     proof (cases "comma_round_crossing t successor")
       case True
-      show ?thesis using step.prems packet sector close finite Comma_Next True
-        by (subst comma_source_round_descriptor.simps;
-          subst (asm) comma_round_close.simps[of ?r t]) (simp add: Let_def)
+      have terminal: "comma_round_close ?r t = (0,t,Comma_Round_Cross successor)"
+        by (subst comma_round_close.simps) (simp add: Comma_Next True)
+      show ?thesis
+        by (subst comma_source_round_descriptor.simps, subst close)
+          (simp add: step.prems packet sector Comma_Next True terminal Let_def)
     next
       case False
-      have IH: "comma_descriptor_round_control p (comma_source_round_descriptor p successor) =
+      have ih: "comma_descriptor_round_control p (comma_source_round_descriptor p successor) =
           comma_round_close ?r successor"
-        using step.IH step.prems packet Comma_Next False next by (auto simp: Let_def)
-      show ?thesis using step.prems packet sector close finite Comma_Next False IH
-        by (subst comma_source_round_descriptor.simps;
-          subst (asm) comma_round_close.simps[of ?r t])
-          (simp add: Let_def split: prod.splits)
+        using step.IH step.prems packet Comma_Next False admitted_next by (auto simp: Let_def)
+      obtain k u e where tail: "comma_round_close ?r successor = (k,u,e)"
+        by (cases "comma_round_close ?r successor") auto
+      have terminal: "comma_round_close ?r t = (Suc k,u,e)"
+        by (subst comma_round_close.simps) (simp add: Comma_Next False tail Let_def)
+      show ?thesis
+        by (subst comma_source_round_descriptor.simps, subst close)
+          (simp add: step.prems packet sector Comma_Next False ih tail terminal Let_def)
     qed
-  qed (use step.prems packet sector close finite in
-    \<open>subst comma_source_round_descriptor.simps;
-      subst (asm) comma_round_close.simps[of ?r t]; simp add: Let_def\<close>)+
+  qed (use step.prems packet sector in
+    \<open>subst comma_source_round_descriptor.simps; subst close;
+      subst comma_round_close.simps[of ?r t]; simp add: Let_def\<close>)+
 qed
 
 ML \<open>
