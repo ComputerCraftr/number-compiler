@@ -228,6 +228,21 @@ def check_rational_phase_matrix() -> None:
         assert info["work_used"] > 0
         assert info["complete"] and info["coefficients"] == coefficients[:1]
 
+        status, packet = run_physical(
+            f"1/{radix**2}",
+            2,
+            1_000_000_000,
+            "coprime-reverse-cut",
+            (radix, multiplier),
+            coefficients=2,
+            cut_mode="phase",
+        )
+        info = packet["info"]["arithmetic.continued-fraction"]
+        assert status == 0 and info["complete"]
+        assert info["coefficients"] == [0, radix**2 // multiplier**2]
+        assert (info["preperiod"], info["period_length"]) == (2, 1)
+        assert info["first_width"] == 0 and info["endpoint_side"] == "lower"
+
     for seed, transient, first_side, coefficient in (
         ("1/8", 3, "above", 1),
         ("0", 0, "exact", 0),

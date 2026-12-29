@@ -638,3 +638,62 @@ def test_eventual_paired_cut_requires_funded_complete_source_and_stable_width(
             max_state_bits=4096,
             max_work=1,
         )
+
+
+def test_terminating_phase_at_exact_transient_cap() -> None:
+    from number_compiler.arithmetic.fields.backward_radix import (
+        paired_rational_second_cut,
+    )
+    from tests.support.radix_physical_cut import literal_physical_cut
+
+    source = Fraction(1, 100)
+    first = literal_physical_cut(source, 10, 3, 2)
+    second = literal_physical_cut(first, 10, 3, 2)
+    issued = paired_rational_second_cut(
+        source,
+        10,
+        3,
+        2,
+        2,
+        eventual=True,
+        max_period=2,
+        max_state_bits=4096,
+        max_work=100_000_000,
+    )
+    assert first == Fraction(3, 10) and second == Fraction(9, 100)
+    assert issued.first.source.preperiod == 2 and issued.first.source.period == (0,)
+    assert issued.first.first_width == 0 and issued.value == second
+    assert issued.lower == issued.upper == issued.endpoint == second
+    assert issued.endpoint_side == "lower"
+
+
+def test_exact_transient_cap_never_invents_nonzero_or_unfunded_tail() -> None:
+    from number_compiler.arithmetic.fields.backward_radix import (
+        paired_rational_second_cut,
+    )
+
+    for source, cut in ((Fraction(1, 6), 1), (Fraction(1, 1000), 2)):
+        with pytest.raises(ValueError, match="period exceeds cap"):
+            paired_rational_second_cut(
+                source,
+                10,
+                3,
+                cut,
+                cut,
+                eventual=True,
+                max_period=cut,
+                max_state_bits=4096,
+                max_work=100_000_000,
+            )
+    with pytest.raises(ValueError, match="work cap"):
+        paired_rational_second_cut(
+            Fraction(1, 100),
+            10,
+            3,
+            2,
+            2,
+            eventual=True,
+            max_period=2,
+            max_state_bits=4096,
+            max_work=1,
+        )

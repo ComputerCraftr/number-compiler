@@ -264,7 +264,7 @@ def paired_rational_radix_source(
 
     The first-return remainder checks the period and phase. Eventual
     mode spends the same digit cap on the transient and the first return.
-    A terminating expansion continues with the period (0,).
+    An exact zero remainder certifies the period (0,) without another digit.
     """
     _check_paired_request(
         source, radix, multiplier, max_period, max_state_bits, max_work
@@ -291,23 +291,29 @@ def paired_rational_radix_source(
     prefix, preperiod, denominator, boundary = radix_prefix_tail(
         source, radix, max_period
     )
-    if preperiod >= max_period:
+    if preperiod > max_period:
         raise BudgetExhausted("paired radix source period exceeds cap")
     remainder = boundary
     period: list[int] = []
     period_value = 0
     reverse = 0
     place = 1
-    for _ in range(max_period - preperiod):
-        digit, remainder = divmod(radix * remainder, denominator)
-        period.append(digit)
-        period_value = radix * period_value + digit
-        reverse += place * digit
-        place *= radix
-        if remainder == boundary:
-            break
+    if eventual and denominator == 1 and remainder == 0:
+        # Termination itself authenticates the zero continuation: there is
+        # no additional source digit to acquire beyond the transient cap.
+        period.append(0)
+        place = radix
     else:
-        raise BudgetExhausted("paired radix source period exceeds cap")
+        for _ in range(max_period - preperiod):
+            digit, remainder = divmod(radix * remainder, denominator)
+            period.append(digit)
+            period_value = radix * period_value + digit
+            reverse += place * digit
+            place *= radix
+            if remainder == boundary:
+                break
+        else:
+            raise BudgetExhausted("paired radix source period exceeds cap")
     width = radix_width(whole, radix) if whole else 0
     fixed_width = width + preperiod
     reversed_prefix = reverse_fixed(prefix, radix, fixed_width) if fixed_width else 0
@@ -399,7 +405,8 @@ def paired_rational_physical_cut(
         eventual=eventual,
     )
     period = issued.period
-    if eventual and cut < issued.preperiod + len(period):
+    required = issued.preperiod + (0 if period == (0,) else len(period))
+    if eventual and cut < required:
         raise ValueError("cut must cover the preperiod and one complete period")
     phase = (cut - issued.preperiod) % len(period)
     rotated = tuple(reversed(period[:phase])) + tuple(reversed(period[phase:]))

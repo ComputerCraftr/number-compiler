@@ -232,7 +232,9 @@ by b^K, up to the requested depth. This mode makes no phase-limit prediction.
 
 Use `--continued-fraction-cut-mode phase` to include the nonrepeating prefix
 in a rational phase query. For example, use `--seed 1/6` in the decimal
-phase command above. The cut must include the prefix and a full period.
+phase command above. The cut must include the prefix and a full period,
+except when the checked remainder is zero. Then the cut can stop at the
+last prefix digit because all subsequent digits are zero.
 The packet reports `preperiod`, `period_length` and the phase counted from
 the end of that prefix. A terminating expansion continues with repeating
 zero. The first result may have zero whole digits if its width has settled.

@@ -181,3 +181,41 @@ def test_phase_lower_integer_yields_certified_first_coefficient(
     assert main(args, shared_cache=False) == 3
     info = json.loads(capsys.readouterr().out)["info"]["arithmetic.continued-fraction"]
     assert info["coefficients"] == [24] and not info["complete"]
+
+
+def test_terminating_phase_at_final_source_digit_matches_finite(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    for mode in ("phase", "finite"):
+        args = _args("1/100", 10, 3, 2)
+        args += ["--continued-fraction-cut-mode", mode]
+        args[args.index("--continued-fraction-coefficients") + 1] = "2"
+        assert main(args, shared_cache=False) == 0
+        packet = json.loads(capsys.readouterr().out)
+        info = packet["info"]["arithmetic.continued-fraction"]
+        assert info["coefficients"] == [0, 11] and info["complete"]
+        assert info["first_width"] == 0
+        if mode == "finite":
+            assert info["source_width"] == 0
+
+
+@pytest.mark.parametrize(("radix", "multiplier"), coprime_geometries())
+def test_terminating_phase_exact_transient_for_all_coprime_geometries(
+    radix: int,
+    multiplier: int,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source = Fraction(1, radix**2)
+    first = literal_physical_cut(source, radix, multiplier, 2)
+    second = literal_physical_cut(first, radix, multiplier, 2)
+    assert first == Fraction(multiplier, radix)
+    assert second == Fraction(multiplier**2, radix**2)
+    args = _args(str(source), radix, multiplier, 2)
+    args += ["--continued-fraction-cut-mode", "phase"]
+    args[args.index("--continued-fraction-coefficients") + 1] = "2"
+    assert main(args, shared_cache=False) == 0
+    info = json.loads(capsys.readouterr().out)["info"]["arithmetic.continued-fraction"]
+    assert info["coefficients"] == [0, radix**2 // multiplier**2]
+    assert info["complete"] and info["first_width"] == 0
+    assert (info["preperiod"], info["period_length"]) == (2, 1)
+    assert info["endpoint_side"] == "lower"
