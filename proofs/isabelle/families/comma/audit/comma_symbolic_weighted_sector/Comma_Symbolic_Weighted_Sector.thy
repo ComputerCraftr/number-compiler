@@ -1,7 +1,7 @@
 theory Comma_Symbolic_Weighted_Sector
   imports Comma_Weighted_Round.Comma_Weighted_Round
     Comma_Same_Scale_No_Merge.Comma_Same_Scale_No_Merge
-    Comma_Symbolic_First_Sector_Writer.Comma_Symbolic_Sector_Action
+    Comma_Symbolic_First_Sector_Writer.Comma_Symbolic_Round_Physical
 begin
 
 text \<open>The literal child relation can fork, but every target has at most
@@ -66,9 +66,92 @@ proof -
         comma_round_weighted_prefix_literal[OF weighted phase exponent admitted]])
 qed
 
+lemma comma_symbolic_weighted_round_target:
+  assumes admitted: "comma_round_admitted source"
+    and result: "comma_round_germ (p mod 924) source = (G,t,event)"
+  shows "germ_target G = fst (snd (comma_symbolic_round_receipt p source))"
+  using admitted result
+proof (induction p source arbitrary: G t event
+    rule: comma_symbolic_round_receipt.induct[case_names step])
+  case (step p source)
+  let ?r = "p mod 924"
+  let ?P = "comma_sector_weighted_germ ?r source"
+  let ?v = "germ_target ?P"
+  let ?T = "comma_terminal_payload_at ?r ?v"
+  let ?E = "comma_terminal_payload_weighted ?v ?T"
+  let ?F = "comma_weighted_germ_then ?P ?E"
+  have target: "?v = comma_decisive_sector_target ?r source"
+    by (rule comma_symbolic_weighted_sector_target[OF step.prems(1)])
+  obtain f delta h where near: "?v = Comma_Near f delta h"
+    using comma_sector_target_is_near[OF step.prems(1), of ?r] by blast
+  have move: "terminal_move ?T = comma_finite_step ?r ?v"
+    by (simp add: near comma_terminal_event_germ_def Let_def)
+  have packet: "comma_decisive_endpoint_packet ?r source = (?v, terminal_move ?T)"
+    by (simp add: comma_decisive_endpoint_packet_def Let_def target move comma_fast_step_correct)
+  have sector: "comma_sector_control ?r source = (germ_controls ?P, ?v)"
+    by (rule comma_sector_weighted_germ_fields)
+  have valid_v: "comma_round_admitted ?v"
+    using comma_weighted_germ_admitted_target[OF comma_sector_weighted_germ_refines]
+      step.prems(1) by (simp only: comma_sector_weighted_germ_fields)
+  show ?case
+  proof (cases "terminal_move ?T")
+    case (Comma_Next successor)
+    have canonical: "comma_finite_step ?r ?v = Comma_Next successor"
+      using move Comma_Next by simp
+    have crossing: "comma_round_crossing ?v successor =
+      (comma_move_kind (comma_sector_number ?v) (terminal_move ?T) = Comma_Power_Event)"
+      using comma_terminal_event_crossing[of ?r f delta h successor] Comma_Next
+      by (simp only: near comma_terminal_payload_at.simps comma_sector_number.simps)
+    have targetF: "germ_target ?F = successor"
+      by (simp add: comma_weighted_germ_then_def comma_terminal_payload_weighted_def Comma_Next)
+    show ?thesis
+    proof (cases "comma_round_crossing ?v successor")
+      case True
+      then show ?thesis using step.prems packet Comma_Next crossing targetF
+        by (subst (asm) comma_round_germ.simps; subst comma_symbolic_round_receipt.simps)
+          (auto simp: Let_def)
+    next
+      case False
+      have guard: "comma_sector_number source < comma_sector_number successor \<and>
+          comma_sector_number successor \<le> 9"
+        by (rule comma_sector_continue_increases[OF sector canonical False])
+      have valid_successor: "comma_round_admitted successor"
+        by (rule comma_round_next_admitted[OF valid_v canonical])
+      obtain H u e where tail: "comma_round_germ ?r successor = (H,u,e)"
+        by (cases "comma_round_germ ?r successor") auto
+      have IH: "germ_target H = fst (snd (comma_symbolic_round_receipt p successor))"
+        using step.IH step.prems packet Comma_Next False valid_successor tail
+        by (auto simp: Let_def)
+      show ?thesis using step.prems packet Comma_Next crossing False guard tail IH
+        by (subst (asm) comma_round_germ.simps; subst comma_symbolic_round_receipt.simps)
+          (auto simp: Let_def comma_weighted_germ_then_def split: prod.splits)
+    qed
+  qed (use step.prems packet move near in
+    \<open>subst (asm) comma_round_germ.simps; subst comma_symbolic_round_receipt.simps;
+      auto simp: Let_def comma_weighted_germ_then_def comma_terminal_payload_weighted_def
+        comma_event_target.simps split: prod.splits\<close>)+
+qed
+
+theorem comma_symbolic_weighted_round_duration:
+  assumes admitted: "comma_round_admitted source" and exponent: "5 \<le> p"
+    and result: "comma_round_germ (p mod 924) source = (G,t,event)"
+  shows "fst (comma_symbolic_round_receipt p source) =
+    comma_weight_evaluate p (germ_weight G)"
+proof -
+  have phase: "(p mod 924) mod 924 = p mod 924" by simp
+  have physical: "comma_literal_path (fst (comma_symbolic_round_receipt p source))
+      (comma_chart_value p source) (comma_chart_value p (germ_target G))"
+    using comma_symbolic_round_receipt_physical[OF exponent admitted]
+      comma_symbolic_weighted_round_target[OF admitted result] by simp
+  show ?thesis
+    by (rule comma_literal_same_endpoint_duration[OF physical
+      comma_round_germ_literal[OF result phase exponent admitted]])
+qed
+
 ML \<open>
   val checked = @{thms comma_literal_same_endpoint_duration
-    comma_symbolic_weighted_sector_target comma_symbolic_weighted_sector_duration};
+    comma_symbolic_weighted_sector_target comma_symbolic_weighted_sector_duration
+    comma_symbolic_weighted_round_target comma_symbolic_weighted_round_duration};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "Symbolic weighted sector bridge" checked;
 \<close>
