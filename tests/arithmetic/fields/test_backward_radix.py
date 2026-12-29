@@ -602,9 +602,13 @@ def test_eventual_paired_cut_requires_funded_complete_source_and_stable_width(
     }
     with pytest.raises(ValueError):
         backward_radix.paired_rational_physical_cut(Fraction(1, 6), 10, 2, 1, **limits)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="cut must cover the preperiod"):
         backward_radix.paired_rational_physical_cut(
-            Fraction(1, 6), 10, 2, 1, eventual=True, **limits
+            Fraction(1, 60), 10, 2, 1, eventual=True, **limits
+        )
+    with pytest.raises(ValueError, match="width is not stable"):
+        backward_radix.paired_rational_second_cut(
+            Fraction(1, 6), 10, 2, 1, 1, eventual=True, **limits
         )
     with pytest.raises(ValueError, match="width is not stable"):
         backward_radix.paired_rational_second_cut(
@@ -697,3 +701,32 @@ def test_exact_transient_cap_never_invents_nonzero_or_unfunded_tail() -> None:
             max_state_bits=4096,
             max_work=1,
         )
+
+
+def test_early_phase_preserves_fixed_cut_before_period_return() -> None:
+    from number_compiler.arithmetic.fields.backward_radix import (
+        paired_rational_second_cut,
+    )
+    from tests.support.radix_physical_cut import (
+        coprime_geometries,
+        literal_physical_cut,
+    )
+
+    for radix, multiplier in coprime_geometries():
+        source = Fraction(1, radix**2 + 1)
+        first = literal_physical_cut(source, radix, multiplier, 3)
+        result = paired_rational_second_cut(
+            source,
+            radix,
+            multiplier,
+            3,
+            3,
+            max_period=4,
+            max_state_bits=4096,
+            max_work=100_000_000,
+            eventual=True,
+        )
+        assert result.first.first_value == first
+        assert result.first.phase == 3 and result.precision == 3
+        assert result.value == literal_physical_cut(first, radix, multiplier, 3)
+        assert result.lower <= result.value < result.upper < 1

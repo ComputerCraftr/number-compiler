@@ -143,11 +143,14 @@ class RationalCutCFRequest:
         if type(self.presentation) is not PresentationOptions:
             raise TypeError("presentation must be PresentationOptions")
         if (
-            self.cut > self.max_source_digits
+            max(self.cut, self.source_digits) > self.max_source_digits
             or self.coefficients > self.max_coefficients
         ):
             raise BudgetExhausted("physical CF cut exceeds its budget")
-        if self.source_digits != self.cut:
+        if self.mode == "phase":
+            if self.source_digits < self.cut:
+                raise ValueError("phase source digits must cover the physical cut")
+        elif self.source_digits != self.cut:
             raise ValueError("physical CF source digits must equal the explicit cut")
         if max(widths) > self.max_state_bits:
             raise BudgetExhausted("physical CF source exceeds --max-state-bits")
@@ -236,7 +239,10 @@ class _RecordedRationalCut:
     issued: PairedRationalSecondCut | None = None
 
     def bracket(self, source_digits: int) -> tuple[Fraction, Fraction]:
-        self.issued = self.source.issue(source_digits)
+        # A longer period reservation never adds columns to the reversal.
+        if source_digits != self.source.max_period:
+            raise ValueError("phase reservation differs from source budget")
+        self.issued = self.source.issue(self.source.cut)
         return self.issued.lower, self.issued.upper
 
 
@@ -379,7 +385,7 @@ def execute_rational_cut_cf(request: RationalCutCFRequest) -> int:
             radix,
             multiplier,
             request.cut,
-            request.cut,
+            request.source_digits,
             request.max_state_bits,
             request.max_work,
             eventual=request.mode == "phase",

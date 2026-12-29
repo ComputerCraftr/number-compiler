@@ -219,3 +219,28 @@ def test_terminating_phase_exact_transient_for_all_coprime_geometries(
     assert info["complete"] and info["first_width"] == 0
     assert (info["preperiod"], info["period_length"]) == (2, 1)
     assert info["endpoint_side"] == "lower"
+
+
+def test_early_phase_charges_period_and_keeps_integer_boundary_side(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    args = _args("1/6", 8, 3, 2) + ["--continued-fraction-cut-mode", "phase"]
+    assert main(args, shared_cache=False) == 2
+    assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
+    args[args.index("--continued-fraction-source-digits") + 1] = "3"
+    with patch(
+        "number_compiler.arithmetic.fields.backward_radix.paired_rational_radix_source"
+    ) as acquire:
+        for flag, cap in (
+            ("--continued-fraction-max-source-digits", "2"),
+            ("--max-state-bits", "32"),
+        ):
+            assert main([*args, flag, cap], shared_cache=False) == 2
+            assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
+        acquire.assert_not_called()
+    assert main(args, shared_cache=False) == 0
+    info = json.loads(capsys.readouterr().out)["info"]["arithmetic.continued-fraction"]
+    assert info["source_digits"] == 3 and info["cut"] == 2
+    assert (info["preperiod"], info["period_length"], info["phase"]) == (1, 2, 1)
+    assert info["first_width"] == 0 and info["first_side"] == "below"
+    assert info["coefficients"] == [1] and info["endpoint_side"] == "upper"

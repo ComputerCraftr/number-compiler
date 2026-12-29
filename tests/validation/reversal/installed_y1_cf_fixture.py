@@ -50,6 +50,7 @@ def run_physical(
     state_bits: int | None = None,
     ticks: int = 2,
     max_steps: int | None = None,
+    source_digits: int | None = None,
 ) -> tuple[int, dict[str, Any]]:
     output = StringIO()
     error = StringIO()
@@ -73,7 +74,7 @@ def run_physical(
                 "--info",
                 "arithmetic.continued-fraction",
                 "--continued-fraction-source-digits",
-                str(cut),
+                str(cut if source_digits is None else source_digits),
                 "--continued-fraction-coefficients",
                 str(coefficients),
                 "--continued-fraction-physical-cut",
@@ -206,6 +207,22 @@ def check_rational_phase_matrix() -> None:
     cases: list[list[Any]] = json.load(sys.stdin)
     assert len(cases) == len({(row[0], row[1]) for row in cases}) == 64
     for radix, multiplier, numerator, denominator, coefficients in cases:
+        # The period is 00(b-1)(b-1). The fourth digit authenticates
+        # the return but must never enter the three-column reversal.
+        status, packet = run_physical(
+            f"1/{radix**2 + 1}",
+            3,
+            1_000_000_000,
+            "coprime-reverse-cut",
+            (radix, multiplier),
+            cut_mode="phase",
+            source_digits=4,
+        )
+        info = packet["info"]["arithmetic.continued-fraction"]
+        assert status == 0 and info["coefficients"] == [0]
+        assert (info["cut"], info["source_digits"], info["period_length"]) == (3, 4, 4)
+        assert info["phase"] == 3 and info["first_width"] == 1
+
         status, packet = run_physical(
             f"{numerator}/{denominator}",
             13,

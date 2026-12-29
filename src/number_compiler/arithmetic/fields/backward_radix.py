@@ -405,9 +405,11 @@ def paired_rational_physical_cut(
         eventual=eventual,
     )
     period = issued.period
-    required = issued.preperiod + (0 if period == (0,) else len(period))
-    if eventual and cut < required:
-        raise ValueError("cut must cover the preperiod and one complete period")
+    # Once the transient is past, each omitted whole period cancels
+    # between the rotated limit and the signed correction. The issuer
+    # has already verified a complete return within max_period.
+    if eventual and cut < issued.preperiod:
+        raise ValueError("cut must cover the preperiod")
     phase = (cut - issued.preperiod) % len(period)
     rotated = tuple(reversed(period[:phase])) + tuple(reversed(period[phase:]))
     phase_digits = 0
