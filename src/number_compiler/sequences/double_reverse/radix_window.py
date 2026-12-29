@@ -7,7 +7,10 @@ from dataclasses import dataclass
 from fractions import Fraction
 from math import isqrt
 
-from number_compiler.arithmetic.carry.ordered_radix_response import OrderedRadixResponse
+from number_compiler.arithmetic.carry.ordered_radix_response import (
+    OrderedRadixResponse,
+    packed_radix_work,
+)
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.certified_floor_cache import PiFloorCheck
 from number_compiler.arithmetic.fields.certified_pi import PiOffset
@@ -345,10 +348,6 @@ def root_even_band(
                 and multiplier * radix - 1 < 128
                 and pairs * (width - pairs - 1) >= pairs * (8 + 4 * (multiplier - 1))
             ):
-                from number_compiler.sequences.double_reverse.packed_radix_window import (
-                    packed_radix_work,
-                )
-
                 proposed_work = packed_radix_work(width, pairs, multiplier)
                 source_recheck = (
                     source_cost if isinstance(radicand, CertifiedReal) else 0

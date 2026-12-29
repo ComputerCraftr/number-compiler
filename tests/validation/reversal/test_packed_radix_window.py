@@ -1,9 +1,11 @@
 """Independent lane arithmetic checks the ordered radix action."""
 
+import builtins
 import json
 import subprocess
 import sys
 from collections.abc import Callable
+from fractions import Fraction
 from itertools import product
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,7 +14,10 @@ from typing import Literal, cast
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
-from number_compiler.arithmetic.carry.ordered_radix_response import OrderedRadixResponse
+from number_compiler.arithmetic.carry.ordered_radix_response import (
+    OrderedRadixResponse,
+    packed_radix_work,
+)
 from number_compiler.arithmetic.fields.certified_real import (
     EOffset,
     certified_scaled_floor,
@@ -107,6 +112,51 @@ def test_packed_work_preflight_and_scalar_fallback(
         == expected
     )
     assert len(native_calls) == 5 and calls == [32]
+
+
+@pytest.mark.parametrize(
+    "radix,multiplier,motif",
+    ((6, 2, (4, 3, 1, 2)), (6, 3, (2, 1, 3, 4)), (14, 2, (9, 4, 0))),
+)
+def test_unfunded_packed_checker_does_not_import_its_runtime(
+    radix: int, multiplier: int, motif: tuple[int, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    encoded = 0
+    for digit in motif * (12 // len(motif)):
+        encoded = encoded * radix + digit
+    source = Fraction(encoded * encoded + 1)
+    kwargs = dict(
+        max_steps=6,
+        max_state_bits=4096,
+        max_work=20_000,
+        radix=radix,
+        multiplier=multiplier,
+    )
+    monkeypatch.delenv(
+        "NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW", raising=False
+    )
+    expected = radix_window.root_even_band(source, 6, -32, 30, **kwargs)
+    native_calls = install_window_probe(monkeypatch)
+    imported: list[str] = []
+    original_import = builtins.__import__
+
+    def tracked_import(
+        name: str,
+        globals: dict[str, object] | None = None,
+        locals: dict[str, object] | None = None,
+        fromlist: tuple[str, ...] = (),
+        level: int = 0,
+    ) -> object:
+        if name.endswith(".packed_radix_window"):
+            imported.append(name)
+        return original_import(name, globals, locals, fromlist, level)
+
+    monkeypatch.setattr(builtins, "__import__", tracked_import)
+    assert radix_window.root_even_band(source, 6, -32, 30, **kwargs) == expected
+    assert len(native_calls) == 1
+    assert packed_radix_work(36, 3, multiplier) > 20_000
+    assert packed_radix_window.packed_radix_work is packed_radix_work
+    assert imported == []
 
 
 def test_one_decimal_pair_retains_the_scalar_checker(

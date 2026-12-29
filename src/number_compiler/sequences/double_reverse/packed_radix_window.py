@@ -1,5 +1,9 @@
 """Independent byte-lane check of bounded ordered radix windows."""
 
+from number_compiler.arithmetic.carry.ordered_radix_response import (
+    packed_radix_work as packed_radix_work,
+)
+
 
 def _thresholds(value: int, scale: int, multiplier: int, lanes: int, high: int) -> int:
     marked = value | high
@@ -7,22 +11,6 @@ def _thresholds(value: int, scale: int, multiplier: int, lanes: int, high: int) 
     for level in range(1, multiplier):
         total += ((marked - level * scale * lanes) & high) >> 7
     return total
-
-
-def packed_radix_work(width: int, pairs: int, multiplier: int) -> int:
-    """Reserve full-width lane arithmetic, conversions and scratch logically."""
-    input_lanes = pairs * (width - pairs + 1)
-    output_lanes = pairs * (width - pairs - 1)
-    # Each threshold level has one mask product, subtraction, mask, shift
-    # and accumulation. Include mask setup, remaining arithmetic, lane
-    # shifts, conversions and fixed row overhead at their full bit widths.
-    input_operations = 15 + 5 * (multiplier - 1)
-    output_operations = 13 + 10 * (multiplier - 1)
-    return (
-        8 * (input_operations * input_lanes + output_operations * output_lanes)
-        + 16 * width
-        + 64 * pairs
-    )
 
 
 def packed_radix_window(
