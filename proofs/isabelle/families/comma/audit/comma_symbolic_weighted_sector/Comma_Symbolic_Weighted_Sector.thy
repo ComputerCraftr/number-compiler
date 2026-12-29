@@ -116,7 +116,7 @@ proof (induction "9-comma_sector_number source"
       have selected: "(?F,?v,Comma_Round_Cross successor) = (G,t,event)"
         using less.prems(2)
         by (simp only: equation Let_def Comma_Next comma_finite_move.case power if_True HOL.simp_thms)
-      have head: "G = ?F" using selected by simp
+      have head: "G = ?F" using arg_cong[OF selected[symmetric], where f=fst] by (simp only: fst_conv)
       show ?thesis
         by (subst comma_symbolic_round_receipt.simps)
           (simp add: less.prems(1) packet Comma_Next True Let_def head targetF)
@@ -139,7 +139,7 @@ proof (induction "9-comma_sector_number source"
         using less.prems(2)
         by (simp only: equation Let_def Comma_Next comma_finite_move.case
           not_power if_False guard if_True tail prod.case HOL.simp_thms)
-      have head: "G = comma_weighted_germ_then ?F H" using selected by simp
+      have head: "G = comma_weighted_germ_then ?F H" using arg_cong[OF selected[symmetric], where f=fst] by (simp only: fst_conv)
       have endpoint: "germ_target G = germ_target H"
         by (simp add: head comma_weighted_germ_then_def)
       obtain n last outcome where tail_result:
@@ -154,7 +154,7 @@ proof (induction "9-comma_sector_number source"
     have selected: "(?F,?v,Comma_Round_Fork a d) = (G,t,event)"
       using less.prems(2)
       by (simp only: equation Let_def Comma_Fork comma_finite_move.case)
-    have head: "G = ?F" using selected by simp
+    have head: "G = ?F" using arg_cong[OF selected[symmetric], where f=fst] by (simp only: fst_conv)
     have endpoint: "germ_target G = ?v"
       by (simp add: head comma_weighted_germ_then_def comma_terminal_payload_weighted_def Comma_Fork)
     show ?thesis
@@ -165,7 +165,7 @@ proof (induction "9-comma_sector_number source"
     have selected: "(?F,?v,Comma_Round_Landmine d) = (G,t,event)"
       using less.prems(2)
       by (simp only: equation Let_def Comma_Landmine comma_finite_move.case)
-    have head: "G = ?F" using selected by simp
+    have head: "G = ?F" using arg_cong[OF selected[symmetric], where f=fst] by (simp only: fst_conv)
     have endpoint: "germ_target G = ?v"
       by (simp add: head comma_weighted_germ_then_def comma_terminal_payload_weighted_def Comma_Landmine)
     show ?thesis
@@ -176,7 +176,7 @@ proof (induction "9-comma_sector_number source"
     have selected: "(?F,?v,Comma_Round_Invalid) = (G,t,event)"
       using less.prems(2)
       by (simp only: equation Let_def Comma_Invalid comma_finite_move.case)
-    have head: "G = ?F" using selected by simp
+    have head: "G = ?F" using arg_cong[OF selected[symmetric], where f=fst] by (simp only: fst_conv)
     have endpoint: "germ_target G = ?v"
       by (simp add: head comma_weighted_germ_then_def comma_terminal_payload_weighted_def Comma_Invalid)
     show ?thesis
