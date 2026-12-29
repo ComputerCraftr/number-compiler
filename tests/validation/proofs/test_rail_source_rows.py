@@ -143,6 +143,42 @@ def _require_witness(
         raise ValueError("source witness mismatch")
 
 
+def _check_four_digit_return(source: rail_source_rows.SourceRows) -> None:
+    """Compare both executable laps with the complete five-digit relations."""
+    from devtools.verification.rail_cycle_rup import source_fixture
+    from devtools.verification.rail_joint_invariant import scan_fixture
+    from devtools.verification.rail_overlap import compose_rail_cover_return
+
+    fixture = source_fixture(source["seed"], source["cut"])
+    scan = scan_fixture(fixture)
+    if fixture.seed == 37:
+        # The second lap splits here. Four-digit windows lose a correlation.
+        with pytest.raises(ValueError, match="^split readout at step 1546$"):
+            compose_rail_cover_return(fixture, scan, 4)
+        return
+
+    cover = compose_rail_cover_return(fixture, scan, 4)
+    words = [bytes(word) for word in source["words"]]
+    rows = source["rows"]
+    n = len(cover.anchor) - 1
+    assert len(rows) == 2 * n + 1
+    assert [[words[k] for k in ids] for ids in rows[-1]] == [
+        [cover.prefix_end],
+        [cover.prefix_start],
+    ]
+    for buckets, relations, side in (
+        (cover.entry, rows[:n], 0),
+        (cover.anchor, rows[:n], 1),
+        (cover.image, rows[n:-1], 0),
+    ):
+        for left, right, row in zip(buckets[:-1], buckets[1:], relations, strict=True):
+            expected = {words[k] for k in row[side]}
+            assert left == {w[:4] for w in expected}
+            joined = {u + v[-1:] for u in left for v in right if u[1:] == v[:-1]}
+            assert joined == expected
+        assert buckets[-1] == {words[k][1:] for k in relations[-1][side]}
+
+
 @pytest.mark.parametrize(
     ("seed", "cut"),
     [(12, 108), (37, 188), (97, 157), (97, 158), (196, 151), (196, 152)],
@@ -175,6 +211,7 @@ def test_source_data_matches_independent_source_and_pinned_cnf(
     _require_witness(
         theory.read_text(encoding="ascii"), seed, cut, source["words"], source["rows"]
     )
+    _check_four_digit_return(source)
     lines = cnf.splitlines(keepends=True)
     flipped = lines.copy()
     flipped[1] = b"1 0\n" if lines[1].startswith(b"-") else b"-1 0\n"
