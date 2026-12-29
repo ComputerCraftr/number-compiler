@@ -131,6 +131,46 @@ status = "current"
 date = "2026-09-20"
 
 [[document]]
+id = "cli-reversal"
+path = "docs/cli-reversal.md"
+kind = "guide"
+topic = "cli-reversal"
+status = "current"
+date = "2026-12-29"
+
+[[document]]
+id = "cli-continued-fractions"
+path = "docs/cli-continued-fractions.md"
+kind = "guide"
+topic = "cli-continued-fractions"
+status = "current"
+date = "2026-12-29"
+
+[[document]]
+id = "cli-antihydra"
+path = "docs/cli-antihydra.md"
+kind = "guide"
+topic = "cli-antihydra"
+status = "current"
+date = "2026-12-29"
+
+[[document]]
+id = "cli-collatz"
+path = "docs/cli-collatz.md"
+kind = "guide"
+topic = "cli-collatz"
+status = "current"
+date = "2026-12-29"
+
+[[document]]
+id = "cli-comma"
+path = "docs/cli-comma.md"
+kind = "guide"
+topic = "cli-comma"
+status = "current"
+date = "2026-12-29"
+
+[[document]]
 id = "hashlife-optimization"
 path = "docs/hashlife-optimization.md"
 kind = "guide"

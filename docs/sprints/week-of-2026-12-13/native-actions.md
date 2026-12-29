@@ -337,7 +337,7 @@ kernel refinement theorem.
 
 ### December 15 installed finite dispatch
 
-The [range and port commands](../../cli.md#finite-seeds-and-binary-carry-ports)
+The [range and port commands](../../cli-antihydra.md#finite-seeds-and-binary-carry-ports)
 landed in `587f37ca`. At 46 steps the CLI splits 23/23. It issued
 69,612 setup branches, visited 526,893 nodes and tested 11,907 candidates,
 including zero. The 11,906 positive seeds matched the 22/24 split.
@@ -534,7 +534,7 @@ literal oracle while keeping each dispatch prohibition separate.
 
 ### Coupled raw suffix
 
-The [installed request](../../cli.md#raw-powers-of-fifteen) shares one
+The [installed request](../../cli-antihydra.md#raw-powers-of-fifteen) shares one
 decimal source for the two carries, current and next strings and their
 ordered matrices. The registered Antihydra session checked the split and
 conditional half-turn laws. Separate tests compared the four phases at
@@ -573,7 +573,7 @@ integer upper bounds on the fractional image. The last interval emptied
 at depth 106 for seed 8,255,931,584,461. The excluded endpoint 2⁴⁴
 failed at depth 48. These are finite results only.
 
-The [count-only command](../../cli.md#counting-finite-survivors) in
+The [count-only command](../../cli-antihydra.md#counting-finite-survivors) in
 `f3df83d2` used 53,868 pushes, 53,867 pops and 18,529 window tests at
 (32,46). It reserved 182,135 work units and refused one unit below that.
 At most eight entries occupied the active window. The wrap prefix held
@@ -594,7 +594,7 @@ and 62 focused tests passed on Linux x86-64.
 
 ### Packed finite exclusion
 
-The [exclusion request](../../cli.md#checking-a-finite-exclusion)
+The [exclusion request](../../cli-antihydra.md#checking-a-finite-exclusion)
 streams the left words and immediately checks the surviving seeds.
 The right table uses one eight-byte residue and cutoff rank record per
 word. For 32 bits at depth 46 the table held 17,408 records (139,264
@@ -619,7 +619,7 @@ qualification here. No conclusion about infinite trajectories follows.
 
 ### Eight-tick finite exclusion
 
-The native [exclusion request](../../cli.md#checking-a-finite-exclusion)
+The native [exclusion request](../../cli-antihydra.md#checking-a-finite-exclusion)
 in `e349eb0c` builds a 256-entry table after 16,384 individual ticks
 when at least eight ticks remain from the split to admission. Each
 entry gives the correction and upper bound for eight ticks. The
@@ -655,7 +655,7 @@ native default. NEON was untested.
 
 ### Six-tick suffix filtering
 
-The [finite exclusion solver](../../cli.md#checking-a-finite-exclusion)
+The [finite exclusion solver](../../cli-antihydra.md#checking-a-finite-exclusion)
 in `72376ae5` uses the high six bits of a right coordinate to select
 possible endings. It rotates a 64-bit mask, intersects it with groups
 reachable by left words and reconstructs only surviving records.
@@ -701,7 +701,7 @@ from the tested packed implementation. These gains are finite.
 
 ### Integer prefix states
 
-For sufficiently large sparse [exclusion windows](../../cli.md#checking-a-finite-exclusion),
+For sufficiently large sparse [exclusion windows](../../cli-antihydra.md#checking-a-finite-exclusion),
 `2dfb8888` tracks the matched length of the greedy boundary and looks
 up the exact scaled outlet and rank. It keeps the full correction for
 the strict cutoff and the continuation. The six-bit suffix itself and
@@ -734,7 +734,7 @@ replay. The 44-bit research runs remain outside the setup budget.
 
 ## December 15 ordered Pow5 carry pairs
 
-The [face-sum request](../../cli.md#weighted-counts-of-decimal-carry-pairs)
+The [face-sum request](../../cli-continued-fractions.md#weighted-counts-of-decimal-carry-pairs)
 counts visits to ordered carry pairs and weights each visit by its binomial
 index. Its seven scalar moments have a different meaning from an ordered
 matrix product. The query uses one complete orbit after the decimal suffix

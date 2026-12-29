@@ -8,7 +8,7 @@ number's bits wherever the product has a set bit. For example, the octal
 value `10` reverses to `1`. In `xor3rev8` the product is `3`, and
 flipping those bits gives `13`. The following tick gives `100`.
 
-- [CLI examples](../cli.md#octal-xor-reversal) show a whole value and an indexed band.
+- [CLI examples](../cli-reversal.md#octal-xor-reversal) show a whole value and an indexed band.
 - [Seed 1 with multiplier 2](#seed-1-with-multiplier-2) explains how to find a digit in the dense orbit.
 - [Protected words with multiplier 3](#protected-words-with-multiplier-3) gives a sparse example and its source guard.
 - [Ordered spatial rows](#ordered-spatial-rows) explains how a repeated block shares its carry work.

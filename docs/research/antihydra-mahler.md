@@ -81,7 +81,7 @@ The blank machine takes eleven steps to reach the startup section with
 `b = 4` and an empty left run. Measuring growth relative to startup gives
 `x = H - 8`. It starts at zero and updates to `floor(3x/2) + 4`.
 The centered Mahler value `D = H - 1` starts at seven.
-[CLI contract](../cli.md#antihydra-arithmetic-and-physical-observations) ·
+[CLI contract](../cli-antihydra.md#antihydra-arithmetic-and-physical-observations) ·
 [Startup proof](../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Macro_Grammar.thy)
 
 The arithmetic recurrence continues as a total sequence. The literal
@@ -219,7 +219,7 @@ fractional input to the second. Equality at the upper limit fails.
 The integer seed bound selects a circular interval of right-hand residues.
 Two binary searches locate each piece, then the flat scan tests the
 strict cutoff on every matching entry. For a
-[count without the list](../cli.md#counting-finite-survivors), split
+[count without the list](../cli-antihydra.md#counting-finite-survivors), split
 each half again. The [quarter streams](../../src/number_compiler/sequences/antihydra/mahler_quarter_stream.py)
 merge modular sums in increasing order by starting each row where it wraps.
 The [counting join](../../src/number_compiler/sequences/antihydra/mahler_quarter_count.py)
@@ -227,7 +227,7 @@ keeps the current window and the prefix needed when it crosses zero.
 Those buffers can grow with the requested range.
 
 For example, at three steps the positive seeds below eight are 1, 4, 5
-and 6. The [CLI examples](../cli.md#finite-seeds-and-binary-carry-ports) show both queries. A Python caller can use
+and 6. The [CLI examples](../cli-antihydra.md#finite-seeds-and-binary-carry-ports) show both queries. A Python caller can use
 `MahlerJointFutureAction.split_window_index(3, 1, max_words=4)` and then
 `index.seeds(3, max_candidates=8)`. Seed zero consumes a candidate slot
 and is excluded from the output. Test the upper endpoint separately.
@@ -238,7 +238,7 @@ check the reported seeds and locate their first empty intervals separately.
 
 ### Reading a raw suffix
 
-The [raw suffix request](../cli.md#raw-powers-of-fifteen) keeps leading
+The [raw suffix request](../cli-antihydra.md#raw-powers-of-fifteen) keeps leading
 zeros. For example, the last seven digits of 15⁷ and 15¹¹ are
 `0859375` and `5859375`. Adding five to the first digit preserves its
 matrix modulo five. Multiplying the strings by 15 sends different
@@ -366,7 +366,7 @@ then needs no intervening products.
 A different question asks how many allowed inputs send a given point
 to different destinations under two ordered rows. There are six starting
 points modulo five, including infinity. The [projective count and parity
-options](../cli.md#projective-disagreement) distinguish how many inputs
+options](../cli-continued-fractions.md#projective-disagreement) distinguish how many inputs
 disagree from whether that count is odd. Neither result recovers the
 ordered integer product.
 

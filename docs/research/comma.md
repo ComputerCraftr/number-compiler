@@ -177,7 +177,7 @@ platform's SIMD instructions and shares the retained word between bands,
 digit reads, streams, and decimal rendering. The scalar receiver admits
 the same compact Entry addresses.
 [Registered release theorem](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy) ·
-[Compact CLI contract](../cli.md#compressed-entry-cuts) ·
+[Compact CLI contract](../cli-comma.md#compressed-entry-cuts) ·
 [Installed rational controls](../../tests/validation/runtime/test_installed_comma_rational_readout.py).
 
 ## Bounded decade regression

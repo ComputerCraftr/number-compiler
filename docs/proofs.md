@@ -1,5 +1,7 @@
 # Proof index and acceptance
 
+[Reversal sessions](#reversal-session-scope) · [Antihydra ledger](#mahler-safety-and-the-antihydra-ledger) · [Dyadic readouts](#dyadic-reversal-readouts) · [Octal XOR](#octal-xor-source-laws) · [Comma](#comma-arithmetic-and-source-cycle-release)
+
 The Isabelle sources are registered in
 [`proofs/isabelle/ROOTS`](../proofs/isabelle/ROOTS) and its registered owner `ROOT` files. Registration
 is the acceptance boundary: a theory file is not considered checked merely
@@ -625,7 +627,7 @@ multiplicity laws for rotated rows and heap transitions. The transition
 laws require selection of a minimum head. Python heap operations,
 allocation bounds and the end-to-end enumeration have differential tests.
 
-For [finite exclusion](cli.md#checking-a-finite-exclusion), the same
+For [finite exclusion](cli-antihydra.md#checking-a-finite-exclusion), the same
 theory checks the greedy upper-bound transition, the first accepting
 rank for monotone cutoffs and the absorbing empty interval. Rank lookup
 requires an existing covering threshold. The native issuer checks that

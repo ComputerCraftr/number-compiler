@@ -1,5 +1,7 @@
 # Validation and execution policy
 
+[Commit subjects](#commit-subjects) · [Source policy](#executable-source-policy) · [Test suites](#unit-and-exhaustive-validation-suites) · [Release commands](#reproducible-release-commands) · [Diagnostics](#resource-controlled-diagnostics)
+
 ## Commit subjects
 
 Follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)

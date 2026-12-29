@@ -1,5 +1,7 @@
 # Metrics reference
 
+[Read a packet](#reading-a-metrics-packet) · [Schema 9](#metrics-schema-9) · [Growth and gain](#homogeneous-growth-and-canonical-gain-reuse) · [Radix sources](#source-bound-radix-integration) · [Harmonic banks](#finite-open-harmonic-banks)
+
 ## Reading a metrics packet
 
 A result and its work report answer different questions. A digit is part

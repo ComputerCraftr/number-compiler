@@ -28,7 +28,9 @@
 
 ## Usage
 
-- [CLI reference](cli.md)
+- [CLI reference](cli.md) and [reversal commands](cli-reversal.md)
+- [Powers of five and continued fractions](cli-continued-fractions.md)
+- [Antihydra](cli-antihydra.md), [Collatz](cli-collatz.md) and [Comma](cli-comma.md)
 - [Metrics reference](metrics.md)
 - [Production reporting inventory](reporting-inventory.md)
 

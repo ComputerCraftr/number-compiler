@@ -27,7 +27,7 @@ The ordinary CLI's arithmetic coordinate is the total value `H`, beginning
 coordinate `x=H-8` starts at zero and updates by `floor(3x/2)+4`.
 The centered coordinate `D=H-1` starts at seven and follows the centered
 Mahler recurrence. The total arithmetic index and a successful physical
-return use distinct contracts. [CLI contract](../../cli.md#antihydra-arithmetic-and-physical-observations)
+return use distinct contracts. [CLI contract](../../cli-antihydra.md#antihydra-arithmetic-and-physical-observations)
 
 ## Established results
 
@@ -75,7 +75,7 @@ proof and requested index against the exact kernel export without running
 the machine. The existing arithmetic-v1 export continues to cover the
 total arithmetic sequence.
 [Physical release theorem](../../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Physical_Release.thy) ·
-[Installed CLI contract](../../cli.md#antihydra-arithmetic-and-physical-observations)
+[Installed CLI contract](../../cli-antihydra.md#antihydra-arithmetic-and-physical-observations)
 
 At `c9062444`, the registered Antihydra and Mahler selection and proof-index
 audit passed. The arithmetic and physical exports matched the packaged bytes.
