@@ -132,16 +132,19 @@ def main() -> None:
         start: int,
         length: int,
     ) -> Matrix2:
-        tile = owner._tile
-        if (
-            horizon != 256
-            or tile is None
-            or not tile.sealed
-            or tile.first_exponent != 9
-            or (start, length) != (0, 3)
-        ):
+        if horizon != 256 or (start, length) != (0, 3):
             return original_checked_segment(owner, block, epoch, start, length)
-        assert tile.settled_interior_geometry(start, length) == (9, 4)
+        geometry = tiles.ReciprocalTile.settled_interior_geometry
+        issued: list[tuple[int, int] | None] = []
+
+        def observe_geometry(
+            tile: tiles.ReciprocalTile, begin: int, count: int
+        ) -> tuple[int, int] | None:
+            result = geometry(tile, begin, count)
+            if tile.sealed and tile.first_exponent == 9 and (begin, count) == (0, 3):
+                issued.append(result)
+            return result
+
         reserve_calls: list[int] = []
         original_forward = low.low_interval_response
 
@@ -159,12 +162,18 @@ def main() -> None:
             return original_forward(exponent, width, trailing, reserve_bits=reserve)
 
         with (
+            patch.object(
+                tiles.ReciprocalTile, "settled_interior_geometry", observe_geometry
+            ),
             patch.object(tiles, "reciprocal_row_interval", wraps=raw_interval) as read,
             patch.object(
                 low, "low_interval_response", side_effect=forward_response
             ) as forward,
         ):
             matrix = original_checked_segment(owner, block, epoch, start, length)
+        if not issued:
+            return matrix
+        assert issued == [(9, 4)]
         assert read.call_count == 0
         assert [call.args for call in forward.call_args_list] == [(9, 3, 4)]
         assert reserve_calls == [32 * (3 + 4 + (9).bit_length() + 128)]
