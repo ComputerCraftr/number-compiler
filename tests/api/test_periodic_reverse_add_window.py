@@ -16,7 +16,11 @@ from number_compiler.sequences.reverse_add.periodic_window import (
     WindowDecline,
     periodic_reverse_add_window,
 )
-from tests.support.backward_radix import altered_proposal, proposal
+from tests.support.backward_radix import (
+    altered_proposal,
+    proposal,
+    trace_proposal_widths,
+)
 
 
 @pytest.mark.parametrize("radix", (6, 8, 10, 14))
@@ -159,9 +163,12 @@ def test_checked_short_period_funds_a_long_selected_window(
         "reverse_quotients_module",
         lambda: SimpleNamespace(backward_radix_band=action),
     )
-    assert compiler.rational_reverse_band(
-        source, 1, 1, 4094, FamilyId.REVERSE_ADD, base=10
-    ) == expected
+    assert (
+        compiler.rational_reverse_band(
+            source, 1, 1, 4094, FamilyId.REVERSE_ADD, base=10
+        )
+        == expected
+    )
     assert calls == [(0, 4096)]
     calls.clear()
     # A larger selection still exceeds the single authenticated-band cap.
@@ -184,36 +191,26 @@ def test_cli_long_periodic_band_matches_exact_endpoint(
     monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX", raising=False)
     endpoint = NumberCompiler(shared_cache=False).nth_rational_reverse_add(source, 1)
     expected = rational_window(endpoint, 10, 1, 4094)
-    calls: list[int] = []
-
-    def action(
-        a: int, q: int, radix: int, start: int, count: int
-    ) -> tuple[object, ...]:
-        calls.append(count)
-        return proposal(a, q, radix, start, count)
-
-    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX", "1")
-    monkeypatch.setattr(
-        kernels,
-        "reverse_quotients_module",
-        lambda: SimpleNamespace(backward_radix_band=action),
+    calls = trace_proposal_widths(monkeypatch)
+    assert (
+        main(
+            [
+                "reverse-add",
+                "--seed",
+                "1/11",
+                "--nth",
+                "1",
+                "--spatial-band-start",
+                "1",
+                "--spatial-band-count",
+                "4094",
+                "--format",
+                "json",
+            ],
+            shared_cache=False,
+        )
+        == 0
     )
-    assert main(
-        [
-            "reverse-add",
-            "--seed",
-            "1/11",
-            "--nth",
-            "1",
-            "--spatial-band-start",
-            "1",
-            "--spatial-band-count",
-            "4094",
-            "--format",
-            "json",
-        ],
-        shared_cache=False,
-    ) == 0
     band = json.loads(capsys.readouterr().out)["info"]["spatial.digit-band"]
     assert band["start"] == 1
     assert band["digits"] == list(expected)
