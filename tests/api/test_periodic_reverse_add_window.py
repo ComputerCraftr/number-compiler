@@ -1,11 +1,13 @@
 """Selected periodic reverse-add reads preserve the complete endpoint."""
 
+import json
 from fractions import Fraction
 from types import SimpleNamespace
 
 import pytest
 
 from number_compiler import kernels
+from number_compiler.api.cli import main
 from number_compiler.api.number_api import NumberCompiler
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.resources.budget_exhausted import BudgetExhausted
@@ -133,3 +135,86 @@ def test_missing_native_is_loaded_once_across_selected_fallback(
             Fraction(1, 11), 1, 1, 1, FamilyId.REVERSE_ADD
         ) == (0,)
     assert calls == [1]
+
+
+def test_checked_short_period_funds_a_long_selected_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    compiler = NumberCompiler(shared_cache=False)
+    source = Fraction(1, 11)
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX", raising=False)
+    endpoint = compiler.nth_rational_reverse_add(source, 1, 10)
+    expected = rational_window(endpoint, 10, 1, 4094)
+    calls: list[tuple[int, int]] = []
+
+    def action(
+        a: int, q: int, radix: int, start: int, count: int
+    ) -> tuple[object, ...]:
+        calls.append((start, count))
+        return proposal(a, q, radix, start, count)
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX", "1")
+    monkeypatch.setattr(
+        kernels,
+        "reverse_quotients_module",
+        lambda: SimpleNamespace(backward_radix_band=action),
+    )
+    assert compiler.rational_reverse_band(
+        source, 1, 1, 4094, FamilyId.REVERSE_ADD, base=10
+    ) == expected
+    assert calls == [(0, 4096)]
+    calls.clear()
+    # A larger selection still exceeds the single authenticated-band cap.
+    assert periodic_reverse_add_window(source, 10, 1, 4095, 4096) is None
+    assert periodic_reverse_add_window(source, 10, 1, 4094, 13) is None
+    assert calls == []
+    monkeypatch.setattr(
+        kernels,
+        "reverse_quotients_module",
+        lambda: SimpleNamespace(backward_radix_band=altered_proposal),
+    )
+    with pytest.raises(ValueError, match="backward radix"):
+        periodic_reverse_add_window(source, 10, 1, 4094, 4096)
+
+
+def test_cli_long_periodic_band_matches_exact_endpoint(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source = Fraction(1, 11)
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX", raising=False)
+    endpoint = NumberCompiler(shared_cache=False).nth_rational_reverse_add(source, 1)
+    expected = rational_window(endpoint, 10, 1, 4094)
+    calls: list[int] = []
+
+    def action(
+        a: int, q: int, radix: int, start: int, count: int
+    ) -> tuple[object, ...]:
+        calls.append(count)
+        return proposal(a, q, radix, start, count)
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX", "1")
+    monkeypatch.setattr(
+        kernels,
+        "reverse_quotients_module",
+        lambda: SimpleNamespace(backward_radix_band=action),
+    )
+    assert main(
+        [
+            "reverse-add",
+            "--seed",
+            "1/11",
+            "--nth",
+            "1",
+            "--spatial-band-start",
+            "1",
+            "--spatial-band-count",
+            "4094",
+            "--format",
+            "json",
+        ],
+        shared_cache=False,
+    ) == 0
+    band = json.loads(capsys.readouterr().out)["info"]["spatial.digit-band"]
+    assert band["start"] == 1
+    assert band["digits"] == list(expected)
+    assert calls == [4096]

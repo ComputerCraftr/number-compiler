@@ -99,6 +99,9 @@ def periodic_reverse_add_window(
         return None
     lookahead = min(count, denominator - 1)
     period_bound = bounded_period(radix, denominator, lookahead)
+    # A checked radix return bounds the neutral-carry search independently of
+    # the requested output width. Never acquire more lookahead than that bound.
+    lookahead = min(lookahead, period_bound)
     if denominator.bit_length() + period_bound * radix.bit_length() + 2 > max_bits:
         return None
     total = count + lookahead
