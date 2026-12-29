@@ -859,3 +859,11 @@ session Double_Reverse_Seed37_Compact_432 in seed37_compact_432 = Double_Reverse
 session Double_Reverse_Seed37_Compact_480 in seed37_compact_480 = Double_Reverse_Seed37_Compact_432 +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Seed37_Compact_480
+
+session Double_Reverse_Seed37_Compact_528 in seed37_compact_528 = Double_Reverse_Seed37_Compact_480 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Compact_528
+
+session Double_Reverse_Seed37_Compact_576 in seed37_compact_576 = Double_Reverse_Seed37_Compact_528 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Compact_576
