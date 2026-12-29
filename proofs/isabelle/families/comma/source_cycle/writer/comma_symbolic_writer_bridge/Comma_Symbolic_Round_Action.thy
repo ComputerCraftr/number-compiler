@@ -46,6 +46,17 @@ proof (induction p source rule: comma_symbolic_round_receipt.induct)
           split: comma_finite_move.splits prod.splits if_splits)
 qed
 
+text \<open>The symbolic source receipt and the older round evaluator agree
+on the ordered terminal event for every admitted source.  This projection
+does not identify their duration fields or certify the weighted frontier.\<close>
+
+lemma comma_symbolic_round_receipt_legacy_event:
+  assumes "comma_round_admitted source"
+  shows "snd (snd (comma_symbolic_round_receipt p source)) =
+    snd (snd (comma_round_close (p mod 924) source))"
+  by (simp only: comma_symbolic_round_receipt_control
+      comma_decisive_endpoint_round_refines_close[OF assms])
+
 ML \<open>
   val checked = @{thms comma_symbolic_round_receipt.simps comma_symbolic_round_receipt_control};
   val _ = if null (Thm_Deps.all_oracles checked) then () else error "Round receipt used an oracle";
@@ -54,5 +65,8 @@ ML \<open>
     "Round receipt excludes legacy authority"
     ["comma_round_close", "comma_finite_macro", "comma_terminal_weight_decode",
      "comma_phase_class_survival_lengths", "comma_python_first_terminal_walk"] checked;
+  val bridge = @{thms comma_symbolic_round_receipt_legacy_event};
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "Round receipt legacy event projection" bridge;
 \<close>
 end
