@@ -12,6 +12,7 @@ import pytest
 
 from devtools.checks.installed_environment import installed_environment
 from tests.support.installed_wheel_fixture import (
+    assert_budget_refusal,
     console_command,
     fixture_command,
     installed_interpreter,
@@ -220,10 +221,12 @@ def test_default_wide_owner_matches_literal_and_route(
 @pytest.mark.validation
 @pytest.mark.parametrize("mode", ("native", "pure"))
 @pytest.mark.parametrize(
-    ("case", "first", "last"),
+    ("multiplier", "case", "first", "last"),
     (
-        ("fringe-left", (14, 15), (84, 7)),
-        ("fringe-right", (84, 15), (84, 17)),
+        (2, "fringe-left", (14, 14), (85, 7)),
+        (2, "fringe-right", (84, 14), (85, 17)),
+        (5, "fringe-left", (14, 15), (84, 7)),
+        (5, "fringe-right", (84, 15), (84, 17)),
     ),
 )
 def test_installed_ordered_physical_fringes_against_direct_oracle(
@@ -232,11 +235,13 @@ def test_installed_ordered_physical_fringes_against_direct_oracle(
     first: tuple[int, int],
     last: tuple[int, int],
     tmp_path: Path,
+    multiplier: int,
 ) -> None:
     prefix, suffix = ("41", "70") if case == "fringe-left" else ("48", "71")
-    literal = int(prefix + "5148" * 200 + suffix)
+    motif = "4158" if multiplier == 2 else "5148"
+    literal = int(prefix + motif * 200 + suffix)
     for _ in range(257):
-        literal = 5 * int(str(literal)[::-1])
+        literal = multiplier * int(str(literal)[::-1])
     digest = hashlib.sha256(str(literal).encode("ascii")).hexdigest()
     fixture = Path(__file__).with_name("installed_packed_ring_fixture.py")
     python = installed_interpreter(mode)
@@ -244,7 +249,7 @@ def test_installed_ordered_physical_fringes_against_direct_oracle(
         python,
         fixture,
         "--multiplier",
-        "5",
+        str(multiplier),
         "--case",
         case,
         "--cache",
@@ -283,3 +288,54 @@ def test_installed_ordered_physical_fringes_against_direct_oracle(
         assert 0 < counts["reflected_h_cyclic_local_cells"] <= 50_000
     else:
         assert packet["native_calls"] == 0 and ffi == {"batch": 0, "edges": 0}
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize("multiplier", (2, 5))
+@pytest.mark.parametrize("case", ("fringe-left", "fringe-right"))
+@pytest.mark.parametrize("limit", ("state", "steps"))
+def test_installed_fringe_preserves_budget_refusal(
+    mode: Literal["native", "pure"],
+    multiplier: int,
+    case: str,
+    limit: str,
+    tmp_path: Path,
+) -> None:
+    prefix, suffix = ("41", "70") if case == "fringe-left" else ("48", "71")
+    motif = "4158" if multiplier == 2 else "5148"
+    seed = prefix + motif * 200 + suffix
+    options = (
+        ["--max-state-bits", "16", "--max-steps", "257"]
+        if limit == "state"
+        else ["--max-state-bits", "4096", "--max-steps", "256"]
+    )
+    outputs: list[tuple[int, str, str]] = []
+    for enabled in ("0", "1"):
+        env = installed_environment()
+        env.update(
+            NUMBER_COMPILER_ENABLE_NATIVE_REVERSE="1",
+            NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE=enabled,
+            NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5=enabled,
+        )
+        result = subprocess.run(
+            console_command(
+                installed_interpreter(mode),
+                f"{multiplier}rev10",
+                "--seed",
+                seed,
+                "--nth",
+                "257",
+                "--format",
+                "json",
+                *options,
+            ),
+            cwd=tmp_path,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert_budget_refusal(result, options[0] if limit == "state" else "--max-steps")
+        outputs.append((result.returncode, result.stdout, result.stderr))
+    assert outputs[0] == outputs[1]

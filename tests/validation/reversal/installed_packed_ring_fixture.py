@@ -63,10 +63,9 @@ def main() -> None:
     sys.set_int_max_str_digits(0)
     start = time.perf_counter()
     if args.case in ("fringe-left", "fringe-right"):
-        if args.multiplier != 5:
-            raise ValueError("fringe source controls require five-reverse")
         first, last = ("41", "70") if args.case == "fringe-left" else ("48", "71")
-        seed = int(first + "5148" * 200 + last)
+        motif = "4158" if args.multiplier == 2 else "5148"
+        seed = int(first + motif * 200 + last)
         ticks, state_cap = 257, 4096
     else:
         denominator = 73 if args.case == "nonreturn" else 137
