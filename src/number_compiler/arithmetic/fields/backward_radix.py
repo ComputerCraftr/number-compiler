@@ -234,8 +234,14 @@ def _check_paired_request(
     max_period: int,
     max_state_bits: int,
     max_work: int,
-) -> None:
-    """Reject invalid paired source geometry before cut or period acquisition."""
+) -> int:
+    """Validate admission and return its finite remainder-state envelope.
+
+    A reduced denominator q gives at most q distinct long-division
+    remainders, including the transient and the first repeating return.
+    Zero continuation requires no extra digit, while q=1 retains the
+    positive cap required by the existing issuer.
+    """
     if type(source) is not Fraction:
         raise TypeError("paired radix source must be an exact fraction")
     radix = require_integer(radix, "paired radix", 2)
@@ -247,6 +253,7 @@ def _check_paired_request(
     max_work = require_integer(max_work, "paired radix work", 0)
     if source < 0:
         raise ValueError("paired radix source must be nonnegative")
+    return min(max_period, max(1, source.denominator))
 
 
 def paired_rational_radix_source(
@@ -266,7 +273,7 @@ def paired_rational_radix_source(
     mode spends the same digit cap on the transient and the first return.
     An exact zero remainder certifies the period (0,) without another digit.
     """
-    _check_paired_request(
+    max_period = _check_paired_request(
         source, radix, multiplier, max_period, max_state_bits, max_work
     )
     precision = require_integer(precision, "paired radix precision", 1)
@@ -379,7 +386,7 @@ def paired_rational_physical_cut(
     fractional cut digits. The cut is a concrete count, not a phase-only
     assertion about the widths of future cuts.
     """
-    _check_paired_request(
+    max_period = _check_paired_request(
         source, radix, multiplier, max_period, max_state_bits, max_work
     )
     cut = require_integer(cut, "paired radix physical cut", 1)
@@ -472,7 +479,7 @@ def paired_rational_second_cut(
     this phase. Explicit eventual mode permits a stable zero integer width.
     All fractional positions are retained, even for a zero residue.
     """
-    _check_paired_request(
+    max_period = _check_paired_request(
         source, radix, multiplier, max_period, max_state_bits, max_work
     )
     cut = require_integer(cut, "paired radix physical cut", 1)

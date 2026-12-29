@@ -1,6 +1,7 @@
 """Backward digits remain bound to the reduced source and ordered seams."""
 
 from fractions import Fraction
+from math import gcd
 from types import SimpleNamespace
 from typing import Any, TypedDict, cast
 
@@ -730,3 +731,128 @@ def test_early_phase_preserves_fixed_cut_before_period_return() -> None:
         assert result.first.phase == 3 and result.precision == 3
         assert result.value == literal_physical_cut(first, radix, multiplier, 3)
         assert result.lower <= result.value < result.upper < 1
+
+
+def test_period_envelope_uses_denominator_without_changing_phase() -> None:
+    from number_compiler.arithmetic.fields.backward_radix import (
+        paired_rational_second_cut,
+    )
+
+    options = {"max_state_bits": 4096, "max_work": 10**12, "eventual": True}
+    bounded = paired_rational_second_cut(
+        Fraction(1, 7), 10, 3, 2, 2, max_period=7, **options
+    )
+    generous = paired_rational_second_cut(
+        Fraction(1, 7), 10, 3, 2, 2, max_period=512, **options
+    )
+    assert generous == bounded
+    assert generous.first.source.period == (1, 4, 2, 8, 5, 7)
+    assert generous.first.first_value == Fraction(123, 100)
+    assert generous.value == Fraction(963, 100)
+    assert (generous.lower, generous.upper, generous.endpoint_side) == (
+        Fraction(48, 5),
+        Fraction(99, 10),
+        "unresolved",
+    )
+    with pytest.raises(ValueError, match="period exceeds cap"):
+        paired_rational_second_cut(Fraction(1, 7), 10, 3, 2, 2, max_period=5, **options)
+
+
+def test_period_envelope_preserves_maximal_sheet_and_budget_guards(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.fields import backward_radix
+
+    options = {"max_state_bits": 4096, "max_work": 10**12, "eventual": True}
+    upper = backward_radix.paired_rational_second_cut(
+        Fraction(4, 3), 10, 3, 6, 6, max_period=512, **options
+    )
+    assert upper.first.source.multiplied.tail == "maximal"
+    assert (upper.value, upper.endpoint, upper.endpoint_side) == (
+        Fraction(11999997, 1000000),
+        Fraction(12),
+        "upper",
+    )
+
+    def unexpected(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("source acquired before preflight")
+
+    monkeypatch.setattr(backward_radix, "paired_rational_radix_source", unexpected)
+    for state, work in ((1, 10**12), (4096, 1)):
+        with pytest.raises(ValueError):
+            backward_radix.paired_rational_second_cut(
+                Fraction(1, 7),
+                10,
+                3,
+                2,
+                2,
+                max_period=512,
+                max_state_bits=state,
+                max_work=work,
+                eventual=True,
+            )
+
+
+def test_period_envelope_keeps_terminating_and_transient_sources() -> None:
+    from number_compiler.arithmetic.fields.backward_radix import (
+        paired_rational_second_cut,
+    )
+
+    for source, radix, multiplier, cut, expected in (
+        (Fraction(0), 10, 3, 2, Fraction(0)),
+        (Fraction(1, 100), 10, 3, 2, Fraction(9, 100)),
+        (Fraction(1, 6), 8, 3, 2, Fraction(45, 32)),
+    ):
+        small = paired_rational_second_cut(
+            source,
+            radix,
+            multiplier,
+            cut,
+            cut,
+            eventual=True,
+            max_period=max(1, source.denominator),
+            max_state_bits=4096,
+            max_work=10**12,
+        )
+        large = paired_rational_second_cut(
+            source,
+            radix,
+            multiplier,
+            cut,
+            cut,
+            eventual=True,
+            max_period=512,
+            max_state_bits=4096,
+            max_work=10**12,
+        )
+        assert small == large and large.value == expected
+
+
+@pytest.mark.parametrize(
+    ("radix", "multiplier"),
+    [
+        (radix, multiplier)
+        for radix in range(3, 17)
+        for multiplier in range(2, radix)
+        if gcd(radix, multiplier) == 1
+    ],
+)
+def test_period_envelope_all_coprime_geometries(radix: int, multiplier: int) -> None:
+    from number_compiler.arithmetic.fields.backward_radix import (
+        paired_rational_second_cut,
+    )
+    from tests.support.radix_physical_cut import literal_physical_cut
+
+    source = Fraction(1, radix**2 + 1)
+    kwargs = {"max_state_bits": 32768, "max_work": 10**15, "eventual": True}
+    bounded = paired_rational_second_cut(
+        source, radix, multiplier, 8, 8, max_period=source.denominator, **kwargs
+    )
+    generous = paired_rational_second_cut(
+        source, radix, multiplier, 8, 8, max_period=512, **kwargs
+    )
+    first = literal_physical_cut(source, radix, multiplier, 8)
+    assert generous == bounded
+    assert generous.first.first_value == first
+    assert generous.value == literal_physical_cut(first, radix, multiplier, 8)
+    assert generous.lower <= generous.value <= generous.upper
