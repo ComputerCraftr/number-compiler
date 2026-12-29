@@ -87,7 +87,8 @@ proof (induction p source arbitrary: G t event
   have move: "terminal_move ?T = comma_finite_step ?r ?v"
     by (simp add: near comma_terminal_event_germ_def Let_def)
   have packet: "comma_decisive_endpoint_packet ?r source = (?v, terminal_move ?T)"
-    by (simp add: comma_decisive_endpoint_packet_def Let_def target move comma_fast_step_correct)
+    unfolding comma_decisive_endpoint_packet_def Let_def
+    by (simp only: mod_mod_trivial comma_fast_step_correct target[symmetric] move)
   have sector: "comma_sector_control ?r source = (germ_controls ?P, ?v)"
     by (rule comma_sector_weighted_germ_fields)
   have valid_v: "comma_round_admitted ?v"
@@ -98,9 +99,11 @@ proof (induction p source arbitrary: G t event
     case (Comma_Next successor)
     have canonical: "comma_finite_step ?r ?v = Comma_Next successor"
       using move Comma_Next by simp
+    have canonical_phase: "comma_finite_step (?r mod 924) ?v = Comma_Next successor"
+      by (simp only: mod_mod_trivial canonical)
     have crossing: "comma_round_crossing ?v successor =
       (comma_move_kind (comma_sector_number ?v) (terminal_move ?T) = Comma_Power_Event)"
-      using comma_terminal_event_crossing[of ?r f delta h successor] Comma_Next
+      using comma_terminal_event_crossing[of "?r mod 924" f delta h successor] Comma_Next
       by (simp only: near comma_terminal_payload_at.simps comma_sector_number.simps)
     have targetF: "germ_target ?F = successor"
       by (simp add: comma_weighted_germ_then_def comma_terminal_payload_weighted_def Comma_Next)
@@ -114,7 +117,7 @@ proof (induction p source arbitrary: G t event
       case False
       have guard: "comma_sector_number source < comma_sector_number successor \<and>
           comma_sector_number successor \<le> 9"
-        by (rule comma_sector_continue_increases[OF sector canonical False])
+        by (rule comma_sector_continue_increases[OF sector canonical_phase False])
       have valid_successor: "comma_round_admitted successor"
         by (rule comma_round_next_admitted[OF valid_v canonical])
       obtain H u e where tail: "comma_round_germ ?r successor = (H,u,e)"
