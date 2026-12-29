@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
 from math import gcd
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from number_compiler.api.cli_types import PresentationOptions
 from number_compiler.api.json_output import json_integers
@@ -83,20 +83,17 @@ class RationalCutCFRequest:
     family: FamilyId = FamilyId.DOUBLE_REVERSE
     radix: int | None = None
     multiplier: int | None = None
-    finite: bool = False
-    marked: bool = False
+    mode: Literal["finite", "marked", "phase"] | None = None
 
     def __post_init__(self) -> None:
         from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
-        if type(self.marked) is not bool or (
-            self.marked and isinstance(self.source, Fraction)
-        ):
+        if self.mode not in (None, "phase", "finite", "marked"):
+            raise ValueError("unknown physical cut mode")
+        if self.mode == "marked" and isinstance(self.source, Fraction):
             raise ValueError("marked cut mode requires a certified real source")
-        if type(self.finite) is not bool:
-            raise TypeError("finite cut selection must be boolean")
-        if self.finite and type(self.source) is not Fraction:
-            raise ValueError("finite cut mode requires a rational source")
+        if self.mode in ("finite", "phase") and type(self.source) is not Fraction:
+            raise ValueError(f"{self.mode} cut mode requires a rational source")
         widths: tuple[int, ...]
         if isinstance(self.source, Fraction):
             if type(self.source) is not Fraction or self.source < 0:
@@ -113,19 +110,19 @@ class RationalCutCFRequest:
                 or type(self.source.degree) is not int
                 or self.source.degree != 2
                 or type(self.source.radicand) is not Fraction
-                or (not self.marked and self.source.radicand.denominator != 1)
+                or (self.mode != "marked" and self.source.radicand.denominator != 1)
                 or self.source.radicand <= 0
             ):
                 raise ValueError(
                     "marked cut requires the square root of a positive rational"
-                    if self.marked
+                    if self.mode == "marked"
                     else "physical CF cut requires a positive integer square root"
                 )
             widths = (
                 self.source.radicand.numerator.bit_length(),
                 self.source.radicand.denominator.bit_length(),
             )
-        elif self.marked:
+        elif self.mode == "marked":
             _, widths = _constant_identity(self.source)
         else:
             raise ValueError("physical CF cut requires a rational or quadratic source")
@@ -156,7 +153,7 @@ class RationalCutCFRequest:
             )
         radix, _ = _multiply_family(self.family, self.radix, self.multiplier)
         if (
-            not self.finite
+            self.mode is None
             and type(self.source) is Fraction
             and (
                 self.source.numerator % self.source.denominator == 0
@@ -326,9 +323,11 @@ def _rational_cut_cf_request(
     )
     if args.continued_fraction_max_work is None:
         raise ValueError("physical CF cut requires --continued-fraction-max-work")
-    finite = getattr(args, "continued_fraction_cut_mode", None) == "finite"
+    mode = getattr(args, "continued_fraction_cut_mode", None)
     return RationalCutCFRequest(
-        Fraction(args.seed) if finite and type(args.seed) is int else args.seed,
+        Fraction(args.seed)
+        if mode in ("phase", "finite") and type(args.seed) is int
+        else args.seed,
         args.continued_fraction_physical_cut,
         common.source_digits,
         common.coefficients,
@@ -340,8 +339,7 @@ def _rational_cut_cf_request(
         family,
         args.radix if family is FamilyId.COPRIME_REVERSE_CUT else None,
         args.multiplier if family is FamilyId.COPRIME_REVERSE_CUT else None,
-        finite=finite,
-        marked=getattr(args, "continued_fraction_cut_mode", None) == "marked",
+        mode=mode,
     )
 
 
@@ -358,7 +356,7 @@ def execute_rational_cut_cf(request: RationalCutCFRequest) -> int:
     )
     from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
-    if request.finite or request.marked or type(request.source) is RootSeed:
+    if request.mode in ("finite", "marked") or type(request.source) is RootSeed:
         return _execute_exact_cut_cf(request, radix, multiplier, budget)
     source_value = request.source
     if not isinstance(source_value, Fraction):
@@ -372,6 +370,7 @@ def execute_rational_cut_cf(request: RationalCutCFRequest) -> int:
             request.cut,
             request.max_state_bits,
             request.max_work,
+            eventual=request.mode == "phase",
         )
     )
     result = read_source_interval(
@@ -396,6 +395,18 @@ def execute_rational_cut_cf(request: RationalCutCFRequest) -> int:
             ),
             "cut": request.cut,
             "phase": None if issued is None else issued.first.phase,
+            **(
+                {
+                    "preperiod": None
+                    if issued is None
+                    else issued.first.source.preperiod,
+                    "period_length": None
+                    if issued is None
+                    else len(issued.first.source.period),
+                }
+                if request.mode == "phase"
+                else {}
+            ),
             "first_width": None if issued is None else issued.first.first_width,
             "first_side": None if issued is None else issued.first.approach,
             "endpoint_side": None if issued is None else issued.endpoint_side,
@@ -431,7 +442,7 @@ def _execute_exact_cut_cf(
         bits = value.numerator.bit_length() + value.denominator.bit_length()
         topology = "finite_rational_radix_cut"
         source = RationalPhysicalCFSource(value, *args)
-    elif request.marked:
+    elif request.mode == "marked":
         topology = "finite_real_radix_cut"
         if isinstance(request.source, RootSeed):
             root = request.source.radicand

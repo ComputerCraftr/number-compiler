@@ -82,6 +82,28 @@ def test_installed_finite_rational_cuts(mode: Literal["native", "pure"]) -> None
 
 @pytest.mark.validation
 @pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_rational_phase_cuts(mode: Literal["native", "pure"]) -> None:
+    """The eventual phase bracket contains the exact two-tick cut."""
+    cut = 13
+    cases: list[list[int | list[int]]] = []
+    for radix, multiplier in coprime_geometries():
+        source = Fraction(1, radix * (radix**2 + 1))
+        source_width, first_width, coefficients = literal_rational_two_tick_cut(
+            source, radix, multiplier, cut
+        )
+        assert source_width == 0 and first_width == 1
+        cases.append(
+            [radix, multiplier, source.numerator, source.denominator, coefficients]
+        )
+    assert len(cases) == 64
+    fixture = Path(__file__).with_name("installed_y1_cf_fixture.py")
+    run_installed_wheel_fixture(
+        fixture, mode, "phase-matrix", input_text=json.dumps(cases)
+    )
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
 def test_installed_marked_real_cuts(mode: Literal["native", "pure"]) -> None:
     """Compare exact marked cuts with an independent fixed-width oracle."""
     cases: list[list[int | str | list[int]]] = []

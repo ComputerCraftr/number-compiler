@@ -221,6 +221,15 @@ and recalculate the whole width after multiplication. The packet reports
 `finite_rational_radix_cut` and the exact CF of the resulting integer divided
 by b^K, up to the requested depth. This mode makes no phase-limit prediction.
 
+Use `--continued-fraction-cut-mode phase` to include the nonrepeating prefix
+in a rational phase query. For example, use `--seed 1/6` in the decimal
+phase command above. The cut must include the prefix and a full period.
+The packet reports `preperiod`, `period_length` and the phase counted from
+the end of that prefix. A terminating expansion continues with repeating
+zero. The first result may have zero whole digits if its width has settled.
+The reader keeps the endpoint side and returns only coefficients common to
+the finite cut and its phase bracket. Use `finite` for an unsettled width.
+
 A nonsquare positive integer root, such as `--seed 'sqrt(2)'`, is also
 accepted for an explicit finite cut. Its radix digits are certified before
 reversal, and the source and first-result markers are fixed for that cut. The

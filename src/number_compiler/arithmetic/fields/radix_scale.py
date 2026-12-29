@@ -65,16 +65,21 @@ def bounded_radix_value(digits: Iterable[int], radix: int, bits: int) -> int:
     return value
 
 
+def reverse_fixed(value: int, radix: int, width: int) -> int:
+    """Reverse all allocated positions, including leading zero digits."""
+    digits = digits_lsd(value, radix, width)
+    return value_from_lsd_digits(reversed(digits), radix)
+
+
 def _marked_step(
     value: int, radix: int, multiplier: int, cut: int, scale: int, bits: int
 ) -> tuple[int, int]:
     """Measure the integer part before reversing the entire marked word."""
     whole = value // scale
     width = radix_width(whole, radix) if whole else 0
-    digits = digits_lsd(value, radix, width + cut)
     return scale_product(
         multiplier,
-        value_from_lsd_digits(reversed(digits), radix),
+        reverse_fixed(value, radix, width + cut),
         bits,
         label="marked reversal",
     ), width

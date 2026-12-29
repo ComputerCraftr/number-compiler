@@ -5,7 +5,7 @@ from fractions import Fraction
 
 from number_compiler.arithmetic.carry.h_work_meter import HWorkMeter
 from number_compiler.arithmetic.contracts.input_validation import require_integer
-from number_compiler.arithmetic.fields.radix_factors import radix_factors
+from number_compiler.arithmetic.fields.radix_factors import radix_prefix_tail
 from number_compiler.arithmetic.fields.radix_scale import marked_pair
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 
@@ -24,17 +24,10 @@ class RationalPhysicalCut:
 
 def _scaled_prefix(source: Fraction, radix: int, cut: int) -> tuple[int, int, int]:
     """Read the transient once and close the coprime tail at the demanded cut."""
-    denominator = source.denominator
-    preperiod, residual = radix_factors(denominator, radix)
-    transient = min(cut, preperiod)
-    prefix, remainder = divmod(source.numerator * radix**transient, denominator)
-    remaining = cut - transient
-    if not remaining:
+    prefix, preperiod, residual, initial = radix_prefix_tail(source, radix, cut)
+    remaining = cut - preperiod
+    if remaining <= 0:
         return prefix, preperiod, residual
-    # The radix-smooth factor divides both the scaled numerator and denominator.
-    initial, excess = divmod(remainder, denominator // residual)
-    if excess:
-        raise ValueError("unresolved radix-smooth remainder")
     scale = radix**remaining
     tail, final = divmod(initial * scale, residual)
     if residual > 1 and final * pow(radix, -remaining, residual) % residual != initial:

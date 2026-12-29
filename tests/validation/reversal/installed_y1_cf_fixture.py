@@ -199,6 +199,73 @@ def check_finite_rational_matrix() -> None:
     )
 
 
+def check_rational_phase_matrix() -> None:
+    cases: list[list[Any]] = json.load(sys.stdin)
+    assert len(cases) == len({(row[0], row[1]) for row in cases}) == 64
+    for radix, multiplier, numerator, denominator, coefficients in cases:
+        status, packet = run_physical(
+            f"{numerator}/{denominator}",
+            13,
+            1_000_000_000,
+            "coprime-reverse-cut",
+            (radix, multiplier),
+            coefficients=1,
+            cut_mode="phase",
+        )
+        info = packet["info"]["arithmetic.continued-fraction"]
+        assert status == 0 and packet["family"] == "coprime-reverse-cut"
+        assert info["topology"] == "finite_radix_cut_phase"
+        assert info["source"] == {"numerator": numerator, "denominator": denominator}
+        assert (info["radix"], info["multiplier"]) == (radix, multiplier)
+        assert info["cut"] == info["source_digits"] == 13
+        assert info["preperiod"] == 1 and info["period_length"] == 4
+        assert info["first_width"] == 1
+        assert info["first_side"] == "below"
+        assert info["endpoint_side"] == "unresolved"
+        assert info["work_used"] > 0
+        assert info["complete"] and info["coefficients"] == coefficients[:1]
+
+    for seed, transient, first_side, coefficient in (
+        ("1/8", 3, "above", 1),
+        ("0", 0, "exact", 0),
+        ("1", 0, "above", 0),
+    ):
+        status, packet = run_physical(
+            seed, 13, 1_000_000_000, "coprime-reverse-cut", (10, 3), cut_mode="phase"
+        )
+        info = packet["info"]["arithmetic.continued-fraction"]
+        assert status == 0 and info["coefficients"] == [coefficient]
+        assert info["first_width"] == 0 and info["first_side"] == first_side
+        assert info["preperiod"] == transient and info["period_length"] == 1
+        assert info["endpoint_side"] == "lower"
+
+    run_physical(
+        "999",
+        1,
+        1_000_000_000,
+        "coprime-reverse-cut",
+        (10, 3),
+        cut_mode="phase",
+        expected_error="first width is not stable",
+    )
+
+    # The exact all-max branch must retain its side: a boundary is not a
+    # licence to return the terminating representative's coefficient.
+    status, packet = run_physical(
+        "4/3",
+        6,
+        1_000_000_000,
+        "coprime-reverse-cut",
+        (10, 3),
+        cut_mode="phase",
+    )
+    info = packet["info"]["arithmetic.continued-fraction"]
+    assert status == 3 and not info["complete"] and info["coefficients"] == []
+    assert info["topology"] == "finite_radix_cut_phase"
+    assert info["first_width"] == 1 and info["first_side"] == "below"
+    assert info["endpoint_side"] == "upper"
+
+
 def check_marked_real_matrix() -> None:
     cases: list[list[Any]] = json.load(sys.stdin)
     assert len(cases) == 7
@@ -385,6 +452,8 @@ if __name__ == "__main__":
         check_physical_matrix()
     elif sys.argv[2:] == ["finite-matrix"]:
         check_finite_rational_matrix()
+    elif sys.argv[2:] == ["phase-matrix"]:
+        check_rational_phase_matrix()
     elif sys.argv[2:] == ["marked-real-matrix"]:
         check_marked_real_matrix()
     elif not sys.argv[2:]:

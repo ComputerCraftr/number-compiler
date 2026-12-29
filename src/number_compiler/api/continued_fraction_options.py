@@ -23,8 +23,8 @@ PHYSICAL_CF_OPTIONS = (
             None,
             (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
             value_kind=OptionValueKind.CHOICE,
-            choices=("finite", "marked"),
-            help="fix both fractional widths for rational (finite) or certified real (marked) cuts",
+            choices=("finite", "marked", "phase"),
+            help="finite rational, marked real, or rational phase with transient and repeating digits",
         ),
     ),
     *(
@@ -53,12 +53,12 @@ PHYSICAL_CF_OPTIONS = (
             (
                 "continued_fraction_physical_cut",
                 None,
-                "explicit radix-fraction cut for a physical rational CF bracket",
+                "explicit radix-fraction cut for a physical CF bracket",
             ),
             (
                 "continued_fraction_max_work",
                 None,
-                "maximum work for the explicit physical rational CF cut",
+                "maximum work for the explicit physical CF cut",
             ),
         )
     ),

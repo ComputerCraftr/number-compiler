@@ -2,7 +2,7 @@
 
 from fractions import Fraction
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, TypedDict, cast
 
 import pytest
 
@@ -12,6 +12,12 @@ from number_compiler.arithmetic.fields.backward_radix import (
     checked_backward_band,
 )
 from tests.support.backward_radix import proposal
+
+
+class _Limits(TypedDict):
+    max_period: int
+    max_state_bits: int
+    max_work: int
 
 
 def test_missing_backend_is_cached_and_failures_are_not(
@@ -185,7 +191,7 @@ def test_paired_rational_radix_period_and_signed_stream() -> None:
         paired_rational_radix_source,
     )
 
-    limits = {"max_period": 10, "max_state_bits": 1024, "max_work": 10_000_000}
+    limits: _Limits = {"max_period": 10, "max_state_bits": 1024, "max_work": 10_000_000}
     decimal = paired_rational_radix_source(Fraction(4, 3), 10, 3, 1, **limits)
     assert decimal.integer_width == 1
     assert decimal.period == (3,)
@@ -245,7 +251,11 @@ def test_paired_rational_physical_cut_tracks_phase_and_width() -> None:
         paired_rational_physical_cut,
     )
 
-    limits = {"max_period": 10, "max_state_bits": 4096, "max_work": 100_000_000}
+    limits: _Limits = {
+        "max_period": 10,
+        "max_state_bits": 4096,
+        "max_work": 100_000_000,
+    }
     for cut, value in ((1, Fraction(93, 10)), (2, Fraction(993, 100))):
         response = paired_rational_physical_cut(Fraction(4, 3), 10, 3, cut, **limits)
         assert response.first_value == value
@@ -295,7 +305,11 @@ def test_paired_second_cut_physical_marker_and_endpoint_sides() -> None:
         paired_rational_second_cut,
     )
 
-    limits = {"max_period": 10, "max_state_bits": 4096, "max_work": 100_000_000}
+    limits: _Limits = {
+        "max_period": 10,
+        "max_state_bits": 4096,
+        "max_work": 100_000_000,
+    }
     upper = paired_rational_second_cut(Fraction(4, 3), 10, 3, 2, 2, **limits)
     assert upper.first.first_value == Fraction(993, 100)
     assert upper.value == Fraction(1197, 100)
@@ -359,6 +373,7 @@ def test_paired_second_cut_reuses_single_issued_residue(
         *,
         max_state_bits: int,
         max_work: int,
+        allow_zero: bool = False,
     ) -> backward_radix.ForwardRadixResidue:
         calls.append(1)
         return original(
@@ -368,6 +383,7 @@ def test_paired_second_cut_reuses_single_issued_residue(
             digits,
             max_state_bits=max_state_bits,
             max_work=max_work,
+            allow_zero=allow_zero,
         )
 
     monkeypatch.setattr(backward_radix, "forward_radix_residue", counted)
@@ -453,6 +469,7 @@ def test_paired_physical_bracket_uses_shared_cf_guard(
         max_period: int,
         max_state_bits: int,
         max_work: int,
+        eventual: bool = False,
     ) -> backward_radix.PairedRationalSecondCut:
         calls.append(1)
         return original(
@@ -464,6 +481,7 @@ def test_paired_physical_bracket_uses_shared_cf_guard(
             max_period=max_period,
             max_state_bits=max_state_bits,
             max_work=max_work,
+            eventual=eventual,
         )
 
     monkeypatch.setattr(backward_radix, "paired_rational_second_cut", counted)
@@ -515,3 +533,106 @@ def test_paired_cut_cf_is_not_the_canonical_rational_cli_action(
         == 0
     )
     assert json.loads(capsys.readouterr().out)["value"] == "37/65"
+
+
+@pytest.mark.parametrize(
+    ("source", "cut", "preperiod", "period", "phase", "width"),
+    [
+        (Fraction(1, 6), 2, 1, (6,), 0, 1),
+        (Fraction(1, 6), 3, 1, (6,), 0, 1),
+        (Fraction(1, 14), 8, 1, (7, 1, 4, 2, 8, 5), 1, 1),
+        (Fraction(1, 2), 2, 1, (0,), 0, 0),
+        (Fraction(0), 1, 0, (0,), 0, 0),
+        (Fraction(4, 3), 2, 0, (3,), 0, 1),
+    ],
+)
+def test_eventual_paired_cut_matches_literal_reversal(
+    source: Fraction,
+    cut: int,
+    preperiod: int,
+    period: tuple[int, ...],
+    phase: int,
+    width: int,
+) -> None:
+    from number_compiler.arithmetic.fields.backward_radix import (
+        paired_rational_physical_cut,
+        paired_rational_second_cut,
+    )
+
+    limits: _Limits = {
+        "max_period": 10,
+        "max_state_bits": 4096,
+        "max_work": 100_000_000,
+    }
+    multiplier = 3 if source == Fraction(4, 3) else 2
+    from tests.support.radix_physical_cut import literal_physical_cut
+
+    first_literal = literal_physical_cut(source, 10, multiplier, cut)
+    second_literal = literal_physical_cut(first_literal, 10, multiplier, cut)
+    physical = paired_rational_physical_cut(
+        source, 10, multiplier, cut, eventual=True, **limits
+    )
+    second = paired_rational_second_cut(
+        source, 10, multiplier, cut, cut, eventual=True, **limits
+    )
+    assert physical.first_value == first_literal
+    assert physical.source.preperiod == preperiod
+    assert physical.source.period == period
+    assert physical.phase == phase
+    assert physical.first_width == width
+    assert second.first == physical
+    assert second.value == second_literal
+    assert second.lower <= second.value <= second.upper
+    if source == Fraction(4, 3):
+        assert (second.endpoint, second.endpoint_side) == (Fraction(12), "upper")
+        assert second.value == Fraction(1197, 100)
+
+
+def test_eventual_paired_cut_requires_funded_complete_source_and_stable_width(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.fields import backward_radix
+
+    limits: _Limits = {
+        "max_period": 10,
+        "max_state_bits": 4096,
+        "max_work": 100_000_000,
+    }
+    with pytest.raises(ValueError):
+        backward_radix.paired_rational_physical_cut(Fraction(1, 6), 10, 2, 1, **limits)
+    with pytest.raises(ValueError):
+        backward_radix.paired_rational_physical_cut(
+            Fraction(1, 6), 10, 2, 1, eventual=True, **limits
+        )
+    with pytest.raises(ValueError, match="width is not stable"):
+        backward_radix.paired_rational_second_cut(
+            Fraction(999, 1), 10, 2, 1, 1, eventual=True, **limits
+        )
+
+    def unexpected(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("source acquisition must not precede work admission")
+
+    monkeypatch.setattr(backward_radix, "paired_rational_radix_source", unexpected)
+    with pytest.raises(ValueError, match="work cap"):
+        backward_radix.paired_rational_physical_cut(
+            Fraction(1, 6),
+            10,
+            2,
+            2,
+            eventual=True,
+            max_period=10,
+            max_state_bits=4096,
+            max_work=1,
+        )
+    with pytest.raises(ValueError, match="work cap"):
+        backward_radix.paired_rational_second_cut(
+            Fraction(1, 6),
+            10,
+            2,
+            2,
+            2,
+            eventual=True,
+            max_period=10,
+            max_state_bits=4096,
+            max_work=1,
+        )
