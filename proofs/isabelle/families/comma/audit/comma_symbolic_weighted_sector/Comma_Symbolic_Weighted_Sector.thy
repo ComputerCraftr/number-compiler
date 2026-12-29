@@ -71,9 +71,9 @@ lemma comma_symbolic_weighted_round_target:
     and result: "comma_round_germ (p mod 924) source = (G,t,event)"
   shows "germ_target G = fst (snd (comma_symbolic_round_receipt p source))"
   using admitted result
-proof (induction p source arbitrary: G t event
-    rule: comma_symbolic_round_receipt.induct[case_names step])
-  case (step p source)
+proof (induction "9-comma_sector_number source"
+    arbitrary: source G t event rule: less_induct)
+  case less
   let ?r = "p mod 924"
   let ?P = "comma_sector_weighted_germ ?r source"
   let ?v = "germ_target ?P"
@@ -81,9 +81,9 @@ proof (induction p source arbitrary: G t event
   let ?E = "comma_terminal_payload_weighted ?v ?T"
   let ?F = "comma_weighted_germ_then ?P ?E"
   have target: "?v = comma_decisive_sector_target ?r source"
-    by (rule comma_symbolic_weighted_sector_target[OF step.prems(1)])
+    by (rule comma_symbolic_weighted_sector_target[OF less.prems(1)])
   obtain f delta h where near: "?v = Comma_Near f delta h"
-    using comma_sector_target_is_near[OF step.prems(1), of ?r] by blast
+    using comma_sector_target_is_near[OF less.prems(1), of ?r] by blast
   have move: "terminal_move ?T = comma_finite_step ?r ?v"
     by (simp add: near comma_terminal_event_germ_def Let_def)
   have packet: "comma_decisive_endpoint_packet ?r source = (?v, terminal_move ?T)"
@@ -93,7 +93,8 @@ proof (induction p source arbitrary: G t event
     by (rule comma_sector_weighted_germ_fields)
   have valid_v: "comma_round_admitted ?v"
     using comma_weighted_germ_admitted_target[OF comma_sector_weighted_germ_refines]
-      step.prems(1) by (simp only: comma_sector_weighted_germ_fields)
+      less.prems(1) by (simp only: comma_sector_weighted_germ_fields)
+  note equation = comma_round_germ.simps[of ?r source]
   show ?case
   proof (cases "terminal_move ?T")
     case (Comma_Next successor)
@@ -110,11 +111,19 @@ proof (induction p source arbitrary: G t event
     show ?thesis
     proof (cases "comma_round_crossing ?v successor")
       case True
-      then show ?thesis using step.prems packet Comma_Next crossing targetF
-        by (subst (asm) comma_round_germ.simps; subst comma_symbolic_round_receipt.simps)
-          (auto simp: Let_def)
+      have power: "comma_move_kind (comma_sector_number ?v) (Comma_Next successor) = Comma_Power_Event"
+        using crossing True by (simp add: Comma_Next)
+      have selected: "(?F,?v,Comma_Round_Cross successor) = (G,t,event)"
+        using less.prems(2)
+        by (simp only: equation Let_def Comma_Next comma_finite_move.case power if_True HOL.simp_thms)
+      have head: "G = ?F" using selected by simp
+      show ?thesis
+        by (subst comma_symbolic_round_receipt.simps)
+          (simp add: less.prems(1) packet Comma_Next True Let_def head targetF)
     next
       case False
+      have not_power: "comma_move_kind (comma_sector_number ?v) (Comma_Next successor) \<noteq> Comma_Power_Event"
+        using crossing False by (simp add: Comma_Next)
       have guard: "comma_sector_number source < comma_sector_number successor \<and>
           comma_sector_number successor \<le> 9"
         by (rule comma_sector_continue_increases[OF sector canonical_phase False])
@@ -122,17 +131,58 @@ proof (induction p source arbitrary: G t event
         by (rule comma_round_next_admitted[OF valid_v canonical])
       obtain H u e where tail: "comma_round_germ ?r successor = (H,u,e)"
         by (cases "comma_round_germ ?r successor") auto
-      have IH: "germ_target H = fst (snd (comma_symbolic_round_receipt p successor))"
-        using step.IH step.prems packet Comma_Next False valid_successor tail
-        by (auto simp: Let_def)
-      show ?thesis using step.prems packet Comma_Next crossing False guard tail IH
-        by (subst (asm) comma_round_germ.simps; subst comma_symbolic_round_receipt.simps)
-          (auto simp: Let_def comma_weighted_germ_then_def split: prod.splits)
+      have decrease: "9-comma_sector_number successor < 9-comma_sector_number source"
+        using guard by arith
+      have ih: "germ_target H = fst (snd (comma_symbolic_round_receipt p successor))"
+        by (rule less.hyps[OF decrease valid_successor tail])
+      have selected: "(comma_weighted_germ_then ?F H,u,e) = (G,t,event)"
+        using less.prems(2)
+        by (simp only: equation Let_def Comma_Next comma_finite_move.case
+          not_power if_False guard if_True tail prod.case HOL.simp_thms)
+      have head: "G = comma_weighted_germ_then ?F H" using selected by simp
+      have endpoint: "germ_target G = germ_target H"
+        by (simp add: head comma_weighted_germ_then_def)
+      obtain n last outcome where tail_result:
+          "comma_symbolic_round_receipt p successor = (n,last,outcome)"
+        by (cases "comma_symbolic_round_receipt p successor") (auto split: prod.splits)
+      show ?thesis
+        by (subst comma_symbolic_round_receipt.simps)
+          (simp add: less.prems(1) packet Comma_Next False Let_def tail_result endpoint ih)
     qed
-  qed (use step.prems packet move near in
-    \<open>subst (asm) comma_round_germ.simps; subst comma_symbolic_round_receipt.simps;
-      auto simp: Let_def comma_weighted_germ_then_def comma_terminal_payload_weighted_def
-        comma_event_target.simps split: prod.splits\<close>)+
+  next
+    case (Comma_Fork a d)
+    have selected: "(?F,?v,Comma_Round_Fork a d) = (G,t,event)"
+      using less.prems(2)
+      by (simp only: equation Let_def Comma_Fork comma_finite_move.case)
+    have head: "G = ?F" using selected by simp
+    have endpoint: "germ_target G = ?v"
+      by (simp add: head comma_weighted_germ_then_def comma_terminal_payload_weighted_def Comma_Fork)
+    show ?thesis
+      by (subst comma_symbolic_round_receipt.simps)
+        (simp add: less.prems(1) packet Comma_Fork Let_def endpoint)
+  next
+    case (Comma_Landmine d)
+    have selected: "(?F,?v,Comma_Round_Landmine d) = (G,t,event)"
+      using less.prems(2)
+      by (simp only: equation Let_def Comma_Landmine comma_finite_move.case)
+    have head: "G = ?F" using selected by simp
+    have endpoint: "germ_target G = ?v"
+      by (simp add: head comma_weighted_germ_then_def comma_terminal_payload_weighted_def Comma_Landmine)
+    show ?thesis
+      by (subst comma_symbolic_round_receipt.simps)
+        (simp add: less.prems(1) packet Comma_Landmine Let_def endpoint)
+  next
+    case Comma_Invalid
+    have selected: "(?F,?v,Comma_Round_Invalid) = (G,t,event)"
+      using less.prems(2)
+      by (simp only: equation Let_def Comma_Invalid comma_finite_move.case)
+    have head: "G = ?F" using selected by simp
+    have endpoint: "germ_target G = ?v"
+      by (simp add: head comma_weighted_germ_then_def comma_terminal_payload_weighted_def Comma_Invalid)
+    show ?thesis
+      by (subst comma_symbolic_round_receipt.simps)
+        (simp add: less.prems(1) packet Comma_Invalid Let_def endpoint)
+  qed
 qed
 
 theorem comma_symbolic_weighted_round_duration:
