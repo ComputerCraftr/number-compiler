@@ -77,7 +77,7 @@ inline ConeResult sweep_guarded_cones(
         // At time step, floor(step/4) predecessor cells have received
         // a zero inlet for four steps and remain zero. Keep the moving
         // frontier, and supply that exact zero at the retained seam.
-        const auto retired = initial_zeroes + step / 4U;
+        const auto retired = initial_zeroes + (step / 4U);
         const auto active_left = frontier + 1U - retired;
         periodic_edge_sweep::sweep_with_inlet(left, retired, active_left, 0U,
                                               factor);

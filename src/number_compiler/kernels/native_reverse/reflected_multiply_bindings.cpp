@@ -778,8 +778,12 @@ PyObject *q19_birth64_search(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
-    {"marked_fixed_step", checked_radix_window_binding::marked_fixed_step,
-     METH_VARARGS, "Checked bounded fixed-width reflected multiplication."},
+    {
+        "marked_fixed_step",
+        checked_radix_window_binding::marked_fixed_step,
+        METH_VARARGS,
+        "Checked bounded fixed-width reflected multiplication.",
+    },
     {
         "five_wake_query",
         five_wake_binding::call,
