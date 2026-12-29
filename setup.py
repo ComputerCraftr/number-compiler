@@ -115,7 +115,7 @@ class NativeBuildExt(build_ext):
                     "shared reflected multiply object was not produced as a file"
                 )
             shared.chmod(shared.stat().st_mode & ~0o222)
-        result = []
+        result: list[Extension] = []
         for ext in extensions:
             if ext is not first and ext is not second:
                 result.append(ext)

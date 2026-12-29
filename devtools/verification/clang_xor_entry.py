@@ -4,15 +4,15 @@ from typing import Any
 
 from devtools.verification.clang_carry_ast import ast_children, check_no_macro
 from devtools.verification.clang_xor_seam import (
-    _binary,
-    _declaration,
-    _kind,
-    _literal,
-    _member,
-    _record,
-    _ref,
-    _returns_false,
-    _strip,
+    ast_binary,
+    ast_declaration,
+    ast_kind,
+    ast_literal,
+    ast_member,
+    ast_record,
+    ast_ref,
+    ast_returns_false,
+    ast_strip,
 )
 
 
@@ -44,7 +44,7 @@ def verify_xor_entry_capture(entry: dict[str, Any]) -> None:
     fields = verify_entry_records(entry)
     _verify_entry_constructors(entry, fields)
     for name, value in constants.items():
-        node = _record(entry[name])
+        node = ast_record(entry[name])
         children = ast_children(node)
         if not (
             node.get("kind") == "VarDecl"
@@ -55,7 +55,7 @@ def verify_xor_entry_capture(entry: dict[str, Any]) -> None:
             and (
                 (
                     children[0].get("kind") == "IntegerLiteral"
-                    and _literal(children[0], value)
+                    and ast_literal(children[0], value)
                 )
                 or (
                     children[0].get("kind") == "ImplicitCastExpr"
@@ -63,7 +63,7 @@ def verify_xor_entry_capture(entry: dict[str, Any]) -> None:
                     and children[0].get("type", {}).get("qualType")
                     == "const unsigned int"
                     and len(ast_children(children[0])) == 1
-                    and _literal(ast_children(children[0])[0], value)
+                    and ast_literal(ast_children(children[0])[0], value)
                 )
             )
         ):
@@ -75,7 +75,7 @@ def verify_xor_entry_capture(entry: dict[str, Any]) -> None:
         "set_whole": "void ()",
     }
     for name, signature in signatures.items():
-        node = _record(entry[name])
+        node = ast_record(entry[name])
         kind = "CXXMethodDecl" if name == "set_whole" else "FunctionDecl"
         body = [x for x in ast_children(node) if x.get("kind") == "CompoundStmt"]
         if not (
@@ -95,7 +95,7 @@ def verify_xor_entry_capture(entry: dict[str, Any]) -> None:
         if [x.get("kind") for x in statements] != ["IfStmt", "DeclStmt", "ReturnStmt"]:
             raise ValueError(f"XOR entry body changed: {name}")
         guard = ast_children(statements[0])
-        if len(guard) != 2 or not _returns_false(guard[1]):
+        if len(guard) != 2 or not ast_returns_false(guard[1]):
             raise ValueError(f"XOR entry refusal changed: {name}")
         returned = ast_children(statements[2])
         if len(returned) != 1 or returned[0].get("kind") != "CallExpr":
@@ -125,7 +125,7 @@ def verify_xor_entry_capture(entry: dict[str, Any]) -> None:
             guard[0], params, {key: str(entry[key]["id"]) for key in constants}
         ) != entry_guard_expected(name):
             raise ValueError(f"XOR entry guard changed: {name}")
-        source = _declaration(statements[1], "source")
+        source = ast_declaration(statements[1], "source")
         ids = {"source": str(source["id"]), **params}
         constructor = ast_children(source)
         expected_source: tuple[str, ...] = ("numerator", "denominator", "multiplier")
@@ -158,9 +158,9 @@ def verify_xor_entry_capture(entry: dict[str, Any]) -> None:
         if len(source_args) != len(expected_source):
             raise ValueError(f"XOR entry source constructor arguments changed: {name}")
         for argument, expected in zip(source_args, expected_source, strict=True):
-            if expected not in ids or not _ref(argument, expected, ids[expected]):
+            if expected not in ids or not ast_ref(argument, expected, ids[expected]):
                 raise ValueError(f"XOR entry source input changed: {name}")
-        if not _ref(call[1], "source", ids["source"]) or not _ref(
+        if not ast_ref(call[1], "source", ids["source"]) or not ast_ref(
             call[3], "out", ids["out"]
         ):
             raise ValueError(f"XOR entry call argument changed: {name}")
@@ -173,7 +173,7 @@ def verify_xor_entry_capture(entry: dict[str, Any]) -> None:
         args = ast_children(query)
         expected_query = ("high", "fractional", "max_tail", "multiplier")
         if len(args) != len(expected_query) or any(
-            not _ref(arg, key, ids[key])
+            not ast_ref(arg, key, ids[key])
             for arg, key in zip(args, expected_query, strict=True)
         ):
             raise ValueError(f"XOR entry call argument changed: {name}")
@@ -226,7 +226,7 @@ def _entry_guard_term(
                     raise ValueError("unsupported XOR entry guard conversion")
             pending.append((children[0], False))
         elif kind == "DeclRefExpr":
-            ref = _record(node.get("referencedDecl"))
+            ref = ast_record(node.get("referencedDecl"))
             name = ref.get("name")
             if (
                 not isinstance(name, str)
@@ -258,7 +258,7 @@ def _entry_guard_term(
 
 
 def _this_member(node: dict[str, Any], name: str) -> bool:
-    node = _strip(node)
+    node = ast_strip(node)
     children = ast_children(node)
     return (
         node.get("kind") == "MemberExpr"
@@ -270,22 +270,22 @@ def _this_member(node: dict[str, Any], name: str) -> bool:
 
 def _verify_set_whole(statements: list[dict[str, Any]], radix_id: str) -> None:
     """Check the actual base-eight extraction loop, without interpreting it."""
-    whole = _declaration(statements[0], "whole")
+    whole = ast_declaration(statements[0], "whole")
     init = ast_children(whole)
     if len(init) != 1 or not _this_member(init[0], "whole_value_"):
         raise ValueError("XOR whole source changed")
     parts = ast_children(statements[1])
     if len(parts) != 2:
         raise ValueError("XOR whole loop changed")
-    left, right = _binary(parts[0], "!=")
-    if not _ref(left, "whole", str(whole["id"])) or not _literal(right, 0):
+    left, right = ast_binary(parts[0], "!=")
+    if not ast_ref(left, "whole", str(whole["id"])) or not ast_literal(right, 0):
         raise ValueError("XOR whole loop guard changed")
-    actions = _kind(parts[1], "CompoundStmt")
+    actions = ast_kind(parts[1], "CompoundStmt")
     if len(actions) != 2:
         raise ValueError("XOR whole loop actions changed")
-    target, value = _binary(actions[0], "=")
-    target = _strip(target)
-    subscript = _kind(target, "CXXOperatorCallExpr")
+    target, value = ast_binary(actions[0], "=")
+    target = ast_strip(target)
+    subscript = ast_kind(target, "CXXOperatorCallExpr")
     operator = subscript[0] if subscript else {}
     function = ast_children(operator)
     if (
@@ -333,8 +333,8 @@ def _verify_set_whole(statements: list[dict[str, Any]], radix_id: str) -> None:
         or len(narrow_children) != 1
     ):
         raise ValueError("XOR whole digit conversion changed")
-    digit, radix = _binary(narrow_children[0], "%")
-    if not _ref(digit, "whole", str(whole["id"])) or not _ref(
+    digit, radix = ast_binary(narrow_children[0], "%")
+    if not ast_ref(digit, "whole", str(whole["id"])) or not ast_ref(
         radix, "octal_radix", radix_id
     ):
         raise ValueError("XOR whole digit changed")
@@ -344,8 +344,8 @@ def _verify_set_whole(statements: list[dict[str, Any]], radix_id: str) -> None:
         division.get("kind") != "CompoundAssignOperator"
         or division.get("opcode") != "/="
         or len(args) != 2
-        or not _ref(args[0], "whole", str(whole["id"]))
-        or not _ref(args[1], "octal_radix", radix_id)
+        or not ast_ref(args[0], "whole", str(whole["id"]))
+        or not ast_ref(args[1], "octal_radix", radix_id)
     ):
         raise ValueError("XOR whole division changed")
 
@@ -353,8 +353,8 @@ def _verify_set_whole(statements: list[dict[str, Any]], radix_id: str) -> None:
 def _typed_input_member(
     node: dict[str, Any], field: str, input_id: str, field_id: str
 ) -> bool:
-    node = _strip(node)
-    return node.get("referencedMemberDecl") == field_id and _member(
+    node = ast_strip(node)
+    return node.get("referencedMemberDecl") == field_id and ast_member(
         node, field, "input", input_id
     )
 
@@ -370,7 +370,7 @@ def _verify_entry_constructors(
             "void (RootInput)",
         ),
     ):
-        node = _record(entry[name])
+        node = ast_record(entry[name])
         if (
             node.get("kind") != "CXXConstructorDecl"
             or node.get("name") != "Source"
@@ -416,7 +416,7 @@ def _verify_entry_constructors(
             ):
                 raise ValueError(f"XOR source initializer input changed: {target}")
         if name == "rational_ctor":
-            numerator, denominator = _binary(field("remainder_"), "%")
+            numerator, denominator = ast_binary(field("remainder_"), "%")
             if not (
                 _typed_input_member(
                     numerator,
@@ -433,7 +433,7 @@ def _verify_entry_constructors(
             ):
                 raise ValueError("XOR source remainder changed")
         else:
-            if not _literal(field("remainder_"), 0):
+            if not ast_literal(field("remainder_"), 0):
                 raise ValueError("XOR root source remainder changed")
             for target, source_name, typ in (
                 ("root_numerator_", "numerator", "unsigned int"),
@@ -451,7 +451,7 @@ def _verify_entry_constructors(
                     )
         whole = field("whole_value_")
         if name == "rational_ctor":
-            numerator, denominator = _binary(whole, "/")
+            numerator, denominator = ast_binary(whole, "/")
             if not (
                 _typed_input_member(
                     numerator,
@@ -528,11 +528,9 @@ def verify_entry_records(entry: dict[str, Any]) -> dict[str, dict[str, str]]:
             ("multiplier", "unsigned int"),
         ),
     }
-    result = {}
+    result: dict[str, dict[str, str]] = {}
     for name, wanted in expected.items():
-        node = entry[name]
-        if not isinstance(node, dict):
-            raise ValueError(f"invalid XOR aggregate node: {name}")
+        node = ast_record(entry[name])
         if (
             node.get("kind") != "CXXRecordDecl"
             or node.get("name") != name

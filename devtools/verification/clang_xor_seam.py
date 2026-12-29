@@ -9,19 +9,19 @@ from typing import Any, cast
 from devtools.verification.clang_carry_ast import ast_children, check_no_macro
 
 
-def _record(value: object) -> dict[str, Any]:
+def ast_record(value: object) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError("malformed XOR seam record")
     return cast(dict[str, Any], value)
 
 
-def _kind(node: dict[str, Any], kind: str) -> list[dict[str, Any]]:
+def ast_kind(node: dict[str, Any], kind: str) -> list[dict[str, Any]]:
     if node.get("kind") != kind:
         raise ValueError(f"expected {kind} in XOR seam")
     return ast_children(node)
 
 
-def _strip(node: dict[str, Any]) -> dict[str, Any]:
+def ast_strip(node: dict[str, Any]) -> dict[str, Any]:
     allowed = {
         ("CXXStaticCastExpr", "NoOp", "int", "int"),
         ("ImplicitCastExpr", "IntegralCast", "int", "unsigned int"),
@@ -60,9 +60,9 @@ def _strip(node: dict[str, Any]) -> dict[str, Any]:
     return node
 
 
-def _ref(node: dict[str, Any], name: str, ident: str) -> bool:
-    node = _strip(node)
-    ref = _record(node.get("referencedDecl", {}))
+def ast_ref(node: dict[str, Any], name: str, ident: str) -> bool:
+    node = ast_strip(node)
+    ref = ast_record(node.get("referencedDecl", {}))
     return (
         node.get("kind") == "DeclRefExpr"
         and ref.get("name") == name
@@ -70,14 +70,14 @@ def _ref(node: dict[str, Any], name: str, ident: str) -> bool:
     )
 
 
-def _member(node: dict[str, Any], field: str, owner: str, ident: str) -> bool:
-    node = _strip(node)
+def ast_member(node: dict[str, Any], field: str, owner: str, ident: str) -> bool:
+    node = ast_strip(node)
     children = ast_children(node)
     return (
         node.get("kind") == "MemberExpr"
         and node.get("name") == field
         and len(children) == 1
-        and _ref(children[0], owner, ident)
+        and ast_ref(children[0], owner, ident)
     )
 
 
@@ -89,20 +89,20 @@ def _carry_member(node: dict[str, Any], field: str, owner: str, ident: str) -> b
         and node.get("type", {}).get("qualType") == "unsigned int"
         and len(children) == 1
         and children[0].get("type", {}).get("qualType") == "const unsigned int"
-        and _member(children[0], field, owner, ident)
+        and ast_member(children[0], field, owner, ident)
     )
 
 
-def _literal(node: dict[str, Any], value: int) -> bool:
-    node = _strip(node)
+def ast_literal(node: dict[str, Any], value: int) -> bool:
+    node = ast_strip(node)
     return node.get("kind") == "IntegerLiteral" and node.get("value") == str(value)
 
 
-def _returns_false(node: dict[str, Any]) -> bool:
-    children = _kind(node, "CompoundStmt")
+def ast_returns_false(node: dict[str, Any]) -> bool:
+    children = ast_kind(node, "CompoundStmt")
     if len(children) != 1:
         return False
-    ret = _kind(children[0], "ReturnStmt")
+    ret = ast_kind(children[0], "ReturnStmt")
     return (
         len(ret) == 1
         and ret[0].get("kind") == "CXXBoolLiteralExpr"
@@ -110,36 +110,38 @@ def _returns_false(node: dict[str, Any]) -> bool:
     )
 
 
-def _declaration(node: dict[str, Any], name: str) -> dict[str, Any]:
-    decls = _kind(node, "DeclStmt")
+def ast_declaration(node: dict[str, Any], name: str) -> dict[str, Any]:
+    decls = ast_kind(node, "DeclStmt")
     matches = [d for d in decls if d.get("kind") == "VarDecl" and d.get("name") == name]
     if len(matches) != 1 or not isinstance(matches[0].get("id"), str):
         raise ValueError(f"missing XOR seam declaration {name}")
     return matches[0]
 
 
-def _binary(node: dict[str, Any], opcode: str) -> tuple[dict[str, Any], dict[str, Any]]:
-    node = _strip(node)
-    parts = _kind(node, "BinaryOperator")
+def ast_binary(
+    node: dict[str, Any], opcode: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    node = ast_strip(node)
+    parts = ast_kind(node, "BinaryOperator")
     if node.get("opcode") != opcode or len(parts) != 2:
         raise ValueError("XOR seam operator changed")
     return parts[0], parts[1]
 
 
 def _band_slot(node: dict[str, Any], out_id: str, index: int) -> bool:
-    node = _strip(node)
+    node = ast_strip(node)
     if node.get("kind") != "CXXOperatorCallExpr":
         return False
     parts = ast_children(node)
     return (
         len(parts) == 3
-        and _member(parts[1], "bands", "out", out_id)
-        and _literal(parts[2], index)
+        and ast_member(parts[1], "bands", "out", out_id)
+        and ast_literal(parts[2], index)
     )
 
 
 def _source_field(node: dict[str, Any], source_id: str, name: str) -> bool:
-    node = _strip(node)
+    node = ast_strip(node)
     if node.get("kind") != "CXXMemberCallExpr":
         return False
     parts = ast_children(node)
@@ -147,17 +149,17 @@ def _source_field(node: dict[str, Any], source_id: str, name: str) -> bool:
         len(parts) == 1
         and parts[0].get("name") == name
         and len(ast_children(parts[0])) == 1
-        and _ref(ast_children(parts[0])[0], "source", source_id)
+        and ast_ref(ast_children(parts[0])[0], "source", source_id)
     )
 
 
 def _selected(node: dict[str, Any], source: bytes) -> list[dict[str, Any]]:
-    node = _strip(node)
-    children = _kind(node, "CallExpr")
+    node = ast_strip(node)
+    children = ast_kind(node, "CallExpr")
     if len(children) != 6:
         raise ValueError("invalid selected call arity")
-    target = _strip(children[0])
-    ref = _record(target.get("referencedDecl", {}))
+    target = ast_strip(children[0])
+    ref = ast_record(target.get("referencedDecl", {}))
     if (
         target.get("kind") != "DeclRefExpr"
         or ref.get("name") != "selected"
@@ -166,9 +168,9 @@ def _selected(node: dict[str, Any], source: bytes) -> list[dict[str, Any]]:
         or node.get("type", {}).get("qualType") != "Row"
     ):
         raise ValueError("selected call target changed")
-    span = _record(target.get("range"))
-    begin = _record(span.get("begin"))
-    end = _record(span.get("end"))
+    span = ast_record(target.get("range"))
+    begin = ast_record(span.get("begin"))
+    end = ast_record(span.get("end"))
     start, stop, length = begin.get("offset"), end.get("offset"), end.get("tokLen")
     if (
         not isinstance(start, int)
@@ -237,7 +239,7 @@ def _this_target(
 
 
 def _this_field(node: dict[str, Any], field: dict[str, Any], *, is_const: bool) -> bool:
-    node = _strip(node)
+    node = ast_strip(node)
     children = ast_children(node)
     expected = ("const " if is_const else "") + "xor_rational_query::Source *"
     return (
@@ -317,7 +319,7 @@ def _request_copy(
         and cast_node.get("castKind") == "NoOp"
         and cast_node.get("type", {}).get("qualType") == f"const {type_name}"
         and len(cast_children) == 1
-        and _ref(cast_children[0], source_name, identity)
+        and ast_ref(cast_children[0], source_name, identity)
     )
 
 
@@ -327,7 +329,7 @@ def _bindings(
     expected: tuple[str, ...],
     fields: dict[str, str],
 ) -> dict[str, str]:
-    children = _kind(statement, "DeclStmt")
+    children = ast_kind(statement, "DeclStmt")
     if len(children) != 1 or children[0].get("kind") != "DecompositionDecl":
         raise ValueError("XOR request decomposition changed")
     decomposition = children[0]
@@ -360,7 +362,7 @@ def _bindings(
             or len(refs) != 1
         ):
             raise ValueError("XOR request field changed")
-        ref = _record(refs[0].get("referencedDecl", {}))
+        ref = ast_record(refs[0].get("referencedDecl", {}))
         if refs[0].get("kind") != "DeclRefExpr" or ref.get("id") != decomposition.get(
             "id"
         ):
@@ -415,7 +417,7 @@ def verify_xor_seam(
     if names != ["source", "query", "out"]:
         raise ValueError("XOR issue_source parameters changed")
     ids = {str(p["name"]): str(p["id"]) for p in params}
-    statements = _kind(body, "CompoundStmt")
+    statements = ast_kind(body, "CompoundStmt")
     ids.update(
         _bindings(
             statements[0],
@@ -451,7 +453,7 @@ def verify_xor_seam(
     for ordinal, counter in enumerate(("source_digits", "source_digit_divmods"), 15):
         assignment = statements[ordinal]
         check_no_macro(assignment)
-        operands = _kind(assignment, "BinaryOperator")
+        operands = ast_kind(assignment, "BinaryOperator")
         if (
             assignment.get("opcode") != "="
             or len(operands) != 2
@@ -459,13 +461,13 @@ def verify_xor_seam(
                 part.get("type", {}).get("qualType") != "unsigned int"
                 for part in operands
             )
-            or not _member(operands[0], counter, "out", ids["out"])
+            or not ast_member(operands[0], counter, "out", ids["out"])
             or not _source_field(operands[1], ids["source"], counter)
         ):
             raise ValueError("XOR source counter assignment changed")
-    hi = _declaration(statements[4], "hi")
-    width = _declaration(statements[9], "width")
-    first = _declaration(statements[11], "first_band")
+    hi = ast_declaration(statements[4], "hi")
+    width = ast_declaration(statements[9], "width")
+    first = ast_declaration(statements[11], "first_band")
     if not (
         _band_slot(ast_children(hi)[0], ids["out"], 1)
         and _band_slot(ast_children(first)[0], ids["out"], 0)
@@ -473,32 +475,32 @@ def verify_xor_seam(
     ):
         raise ValueError("XOR seam source aliases changed")
     for index, band_index in ((0, 0), (2, 1)):
-        parts = _kind(statements[index], "IfStmt")
-        if len(parts) != 2 or not _returns_false(parts[1]):
+        parts = ast_kind(statements[index], "IfStmt")
+        if len(parts) != 2 or not ast_returns_false(parts[1]):
             raise ValueError("XOR source band failure must return false")
-        unary = _kind(parts[0], "UnaryOperator")
+        unary = ast_kind(parts[0], "UnaryOperator")
         if parts[0].get("opcode") != "!" or len(unary) != 1:
             raise ValueError("XOR source band guard changed")
-        call = _kind(unary[0], "CXXMemberCallExpr")
+        call = ast_kind(unary[0], "CXXMemberCallExpr")
         if (
             len(call) != 3
             or call[0].get("name") != "band"
             or call[0].get("referencedMemberDecl") != band.get("id")
-            or not _ref(ast_children(call[0])[0], "source", ids["source"])
+            or not ast_ref(ast_children(call[0])[0], "source", ids["source"])
         ):
             raise ValueError("XOR source band call changed")
-        request = _kind(call[1], "InitListExpr")
+        request = ast_kind(call[1], "InitListExpr")
         if (
             call[1].get("type", {}).get("qualType") != "BandRequest"
             or len(request) != 3
             or not _band_slot(call[2], ids["out"], band_index)
-            or not _ref(request[2], "max_tail", ids["max_tail"])
+            or not ast_ref(request[2], "max_tail", ids["max_tail"])
         ):
             raise ValueError("XOR source band destination changed")
         if band_index == 0:
-            valid_args = _literal(request[0], 0) and _literal(request[1], 1)
+            valid_args = ast_literal(request[0], 0) and ast_literal(request[1], 1)
         else:
-            valid_args = _width_cast(request[0], ids["source"]) and _ref(
+            valid_args = _width_cast(request[0], ids["source"]) and ast_ref(
                 request[1], "high", ids["high"]
             )
         if not valid_args:
@@ -509,34 +511,36 @@ def verify_xor_seam(
         or projection.get("type", {}).get("qualType") != "const unsigned int"
         or not projection.get("constexpr")
         or len(ast_children(projection)) != 1
-        or not _literal(ast_children(projection)[0], 10)
+        or not ast_literal(ast_children(projection)[0], 10)
     ):
         raise ValueError("XOR projection constant changed")
     check_no_macro(projection)
-    outer = _kind(statements[10], "IfStmt")
-    if len(outer) != 2 or not _returns_false(outer[1]):
+    outer = ast_kind(statements[10], "IfStmt")
+    if len(outer) != 2 or not ast_returns_false(outer[1]):
         raise ValueError("XOR projection bound refusal changed")
-    bound, zero_width = _binary(outer[0], "||")
-    lhs, rhs = _binary(bound, ">")
-    left_zero, right_one = _binary(zero_width, "&&")
-    width_value, zero = _binary(left_zero, "==")
-    sync_value, one = _binary(right_one, ">")
+    bound, zero_width = ast_binary(outer[0], "||")
+    lhs, rhs = ast_binary(bound, ">")
+    left_zero, right_one = ast_binary(zero_width, "&&")
+    width_value, zero = ast_binary(left_zero, "==")
+    sync_value, one = ast_binary(right_one, ">")
     if not (
-        _member(lhs, "synchronized", "out", ids["out"])
-        and _ref(rhs, "max_projection_digits", str(projection["id"]))
-        and _ref(width_value, "width", str(width["id"]))
-        and _literal(zero, 0)
-        and _member(sync_value, "synchronized", "out", ids["out"])
-        and _literal(one, 1)
+        ast_member(lhs, "synchronized", "out", ids["out"])
+        and ast_ref(rhs, "max_projection_digits", str(projection["id"]))
+        and ast_ref(width_value, "width", str(width["id"]))
+        and ast_literal(zero, 0)
+        and ast_member(sync_value, "synchronized", "out", ids["out"])
+        and ast_literal(one, 1)
     ):
         raise ValueError("XOR projection bound changed")
-    branch = _kind(statements[12], "IfStmt")
+    branch = ast_kind(statements[12], "IfStmt")
     if len(branch) != 3:
         raise ValueError("XOR marker branch changed")
-    branch_width, branch_zero = _binary(branch[0], "==")
-    if not (_ref(branch_width, "width", str(width["id"])) and _literal(branch_zero, 0)):
+    branch_width, branch_zero = ast_binary(branch[0], "==")
+    if not (
+        ast_ref(branch_width, "width", str(width["id"])) and ast_literal(branch_zero, 0)
+    ):
         raise ValueError("XOR physical marker branch changed")
-    nonzero = _kind(branch[2], "CompoundStmt")
+    nonzero = ast_kind(branch[2], "CompoundStmt")
     if [x.get("kind") for x in nonzero] != [
         "IfStmt",
         "DeclStmt",
@@ -549,47 +553,47 @@ def verify_xor_seam(
         "ForStmt",
     ]:
         raise ValueError("XOR nonzero marker guard order changed")
-    if not _returns_false(_kind(nonzero[0], "IfStmt")[1]):
+    if not ast_returns_false(ast_kind(nonzero[0], "IfStmt")[1]):
         raise ValueError("XOR bounds refusal changed")
-    checks = _kind(nonzero[0], "IfStmt")
-    left_check, right_check = _binary(checks[0], "||")
-    width_check, product_size = _binary(left_check, ">")
-    difference, fraction_size = _binary(right_check, ">")
-    sync, sub_width = _binary(difference, "-")
+    checks = ast_kind(nonzero[0], "IfStmt")
+    left_check, right_check = ast_binary(checks[0], "||")
+    width_check, product_size = ast_binary(left_check, ">")
+    difference, fraction_size = ast_binary(right_check, ">")
+    sync, sub_width = ast_binary(difference, "-")
     if not (
-        _ref(width_check, "width", str(width["id"]))
-        and _member(product_size, "product_size", "first_band", str(first["id"]))
-        and _member(sync, "synchronized", "out", ids["out"])
-        and _ref(sub_width, "width", str(width["id"]))
-        and _member(fraction_size, "fraction_size", "first_band", str(first["id"]))
+        ast_ref(width_check, "width", str(width["id"]))
+        and ast_member(product_size, "product_size", "first_band", str(first["id"]))
+        and ast_member(sync, "synchronized", "out", ids["out"])
+        and ast_ref(sub_width, "width", str(width["id"]))
+        and ast_member(fraction_size, "fraction_size", "first_band", str(first["id"]))
     ):
         raise ValueError("XOR seam source length bounds changed")
-    row = _declaration(nonzero[4], "row")
+    row = ast_declaration(nonzero[4], "row")
     init = ast_children(row)
     if len(init) != 1:
         raise ValueError("XOR selected row initializer changed")
     args = _selected(init[0], source)
-    local = {}
+    local: dict[str, str] = {}
     for declaration in nonzero[1:3]:
         local.update(
             {
                 str(x.get("name")): str(x.get("id"))
-                for x in _kind(declaration, "DeclStmt")
+                for x in ast_kind(declaration, "DeclStmt")
             }
         )
     if not (
-        _ref(args[0], "left", local.get("left", ""))
-        and _ref(args[1], "right", local.get("right", ""))
-        and _ref(args[2], "width", str(width["id"]))
-        and _ref(args[3], "multiplier", ids["multiplier"])
-        and _member(args[4], "incoming", "first_band", str(first["id"]))
+        ast_ref(args[0], "left", local.get("left", ""))
+        and ast_ref(args[1], "right", local.get("right", ""))
+        and ast_ref(args[2], "width", str(width["id"]))
+        and ast_ref(args[3], "multiplier", ids["multiplier"])
+        and ast_member(args[4], "incoming", "first_band", str(first["id"]))
     ):
         raise ValueError("XOR selected seam arguments changed")
-    guard = _kind(nonzero[5], "IfStmt")
-    if len(guard) != 2 or not _returns_false(guard[1]):
+    guard = ast_kind(nonzero[5], "IfStmt")
+    if len(guard) != 2 or not ast_returns_false(guard[1]):
         raise ValueError("XOR seam mismatch must return false")
     compare = guard[0]
-    sides = _kind(compare, "BinaryOperator")
+    sides = ast_kind(compare, "BinaryOperator")
     if (
         compare.get("opcode") != "!="
         or compare.get("type", {}).get("qualType") != "bool"
@@ -611,7 +615,7 @@ def verify_xor_seam(
     if [p.get("name") for p in band_params] != ["request", "out"]:
         raise ValueError("XOR band parameters changed")
     band_ids = {str(p["name"]): str(p["id"]) for p in band_params}
-    band_statements = _kind(band_body, "CompoundStmt")
+    band_statements = ast_kind(band_body, "CompoundStmt")
     if len(band_statements) != 13:
         raise ValueError("XOR band order changed")
     band_bindings = _bindings(
@@ -620,44 +624,44 @@ def verify_xor_seam(
         ("start", "count", "max_tail"),
         band_fields,
     )
-    state = _declaration(band_statements[8], "state")
-    state_init = _kind(ast_children(state)[0], "InitListExpr")
+    state = ast_declaration(band_statements[8], "state")
+    state_init = ast_kind(ast_children(state)[0], "InitListExpr")
     if (
         len(state_init) != 2
-        or not _ref(state_init[0], "out", band_ids["out"])
-        or not _literal(state_init[1], 0)
+        or not ast_ref(state_init[0], "out", band_ids["out"])
+        or not ast_literal(state_init[1], 0)
     ):
         raise ValueError("XOR band read state changed")
     # The called methods and their bodies come from one namespace AST; IDs
     # must bind these calls to the declarations we validate below.
-    guard = _kind(band_statements[9], "IfStmt")
-    if len(guard) != 2 or not _returns_false(guard[1]):
+    guard = ast_kind(band_statements[9], "IfStmt")
+    if len(guard) != 2 or not ast_returns_false(guard[1]):
         raise ValueError("XOR band failure must refuse")
-    first_call, second_call = _binary(guard[0], "||")
+    first_call, second_call = ast_binary(guard[0], "||")
     for expression, declaration, name in (
         (first_call, resolve, "resolve_inlet"),
         (second_call, populate, "populate_faces"),
     ):
-        negated = _kind(expression, "UnaryOperator")
+        negated = ast_kind(expression, "UnaryOperator")
         if expression.get("opcode") != "!" or len(negated) != 1:
             raise ValueError("XOR band helper guard changed")
-        call = _kind(negated[0], "CXXMemberCallExpr")
+        call = ast_kind(negated[0], "CXXMemberCallExpr")
         if len(call) != 3 or not _this_target(call[0], name, declaration.get("id")):
             raise ValueError("XOR band helper target changed")
-        if not _ref(call[1], "state", str(state["id"])):
+        if not ast_ref(call[1], "state", str(state["id"])):
             raise ValueError("XOR band helper state changed")
         if not _request_copy(
             call[2], "BandRequest", "request", band_ids["request"], make_const=False
         ):
             raise ValueError("XOR band helper request changed")
-    select_call = _kind(band_statements[10], "CXXMemberCallExpr")
+    select_call = ast_kind(band_statements[10], "CXXMemberCallExpr")
     if (
         len(select_call) != 3
         or not _this_target(
             select_call[0], "select_output", selected.get("id"), is_const=True
         )
-        or not _ref(select_call[1], "out", band_ids["out"])
-        or not _ref(select_call[2], "count", band_bindings["count"])
+        or not ast_ref(select_call[1], "out", band_ids["out"])
+        or not ast_ref(select_call[2], "count", band_bindings["count"])
     ):
         raise ValueError("XOR selected output call changed")
     for statement in (
@@ -677,12 +681,12 @@ def verify_xor_seam(
     if [p.get("name") for p in resolve_params] != ["state", "request"]:
         raise ValueError("XOR carry helper parameters changed")
     resolve_ids = {str(p["name"]): str(p["id"]) for p in resolve_params}
-    resolve_statements = _kind(resolve_body, "CompoundStmt")
+    resolve_statements = ast_kind(resolve_body, "CompoundStmt")
     if len(resolve_statements) != 8 or resolve_statements[6].get("kind") != "ForStmt":
         raise ValueError("XOR carry resolution loop changed")
-    out_alias = _declaration(resolve_statements[0], "out")
+    out_alias = ast_declaration(resolve_statements[0], "out")
     if (
-        not _member(ast_children(out_alias)[0], "out", "state", resolve_ids["state"])
+        not ast_member(ast_children(out_alias)[0], "out", "state", resolve_ids["state"])
         or ast_children(out_alias)[0].get("referencedMemberDecl") != state_fields["out"]
     ):
         raise ValueError("XOR carry output alias changed")
@@ -693,55 +697,55 @@ def verify_xor_seam(
         band_fields,
     )
     band_ids = {"out": str(out_alias["id"])}
-    prefix = _declaration(resolve_statements[3], "prefix")
-    denominator = _declaration(resolve_statements[4], "denominator")
-    resolved = _declaration(resolve_statements[5], "resolved")
-    scan = _kind(ast_children(resolve_statements[6])[-1], "CompoundStmt")
+    prefix = ast_declaration(resolve_statements[3], "prefix")
+    denominator = ast_declaration(resolve_statements[4], "denominator")
+    resolved = ast_declaration(resolve_statements[5], "resolved")
+    scan = ast_kind(ast_children(resolve_statements[6])[-1], "CompoundStmt")
     if len(scan) != 9:
         raise ValueError("XOR carry resolution loop changed")
-    low, high = _declaration(scan[6], "low"), _declaration(scan[7], "high")
+    low, high = ast_declaration(scan[6], "low"), ast_declaration(scan[7], "high")
     for decl, extra in ((low, False), (high, True)):
-        quotient, denom = _binary(ast_children(decl)[0], "/")
-        multiplier, argument = _binary(quotient, "*")
-        multiplier = _strip(multiplier)
+        quotient, denom = ast_binary(ast_children(decl)[0], "/")
+        multiplier, argument = ast_binary(quotient, "*")
+        multiplier = ast_strip(multiplier)
         if not _this_field(multiplier, multiplier_field, is_const=False):
             raise ValueError("XOR carry multiplier changed")
         if extra:
-            argument, one = _binary(argument, "+")
-            if not _literal(one, 1):
+            argument, one = ast_binary(argument, "+")
+            if not ast_literal(one, 1):
                 raise ValueError("XOR carry upper endpoint changed")
         if not (
-            _ref(argument, "prefix", str(prefix["id"]))
-            and _ref(denom, "denominator", str(denominator["id"]))
+            ast_ref(argument, "prefix", str(prefix["id"]))
+            and ast_ref(denom, "denominator", str(denominator["id"]))
         ):
             raise ValueError("XOR carry interval changed")
-    resolution = _kind(scan[8], "IfStmt")
+    resolution = ast_kind(scan[8], "IfStmt")
     if len(resolution) != 2:
         raise ValueError("XOR carry equality guard changed")
-    left, right = _binary(resolution[0], "==")
-    actions = _kind(resolution[1], "CompoundStmt")
+    left, right = ast_binary(resolution[0], "==")
+    actions = ast_kind(resolution[1], "CompoundStmt")
     if not (
-        _ref(left, "low", str(low["id"]))
-        and _ref(right, "high", str(high["id"]))
+        ast_ref(left, "low", str(low["id"]))
+        and ast_ref(right, "high", str(high["id"]))
         and [v.get("kind") for v in actions]
         == ["BinaryOperator", "BinaryOperator", "BreakStmt"]
     ):
         raise ValueError("XOR carry equality guard changed")
-    target, value = _binary(actions[0], "=")
+    target, value = ast_binary(actions[0], "=")
     if not (
-        _member(target, "incoming", "out", band_ids["out"])
-        and _ref(value, "low", str(low["id"]))
+        ast_member(target, "incoming", "out", band_ids["out"])
+        and ast_ref(value, "low", str(low["id"]))
     ):
         raise ValueError("XOR resolved incoming carry changed")
-    target, value = _binary(actions[1], "=")
+    target, value = ast_binary(actions[1], "=")
     if not (
-        _ref(target, "resolved", str(resolved["id"]))
+        ast_ref(target, "resolved", str(resolved["id"]))
         and value.get("kind") == "CXXBoolLiteralExpr"
         and value.get("value") is True
     ):
         raise ValueError("XOR resolution flag changed")
-    returned = _kind(resolve_statements[7], "ReturnStmt")
-    if len(returned) != 1 or not _ref(returned[0], "resolved", str(resolved["id"])):
+    returned = ast_kind(resolve_statements[7], "ReturnStmt")
+    if len(returned) != 1 or not ast_ref(returned[0], "resolved", str(resolved["id"])):
         raise ValueError("XOR unresolved carry guard changed")
     for statement in (scan[6], scan[7], scan[8], resolve_statements[7]):
         check_no_macro(statement)
@@ -751,11 +755,11 @@ def verify_xor_seam(
     if [p.get("name") for p in selected_params] != ["out", "count"]:
         raise ValueError("XOR select output parameters changed")
     band_ids = {str(p["name"]): str(p["id"]) for p in selected_params}
-    selected_statements = _kind(selected_body, "CompoundStmt")
+    selected_statements = ast_kind(selected_body, "CompoundStmt")
     if len(selected_statements) != 2 or selected_statements[1].get("kind") != "ForStmt":
         raise ValueError("XOR band chunk loop changed")
     loop_parts = ast_children(selected_statements[1])
-    loop_body = _kind(loop_parts[-1], "CompoundStmt")
+    loop_body = ast_kind(loop_parts[-1], "CompoundStmt")
     if [x.get("kind") for x in loop_body] != [
         "DeclStmt",
         "DeclStmt",
@@ -767,34 +771,37 @@ def verify_xor_seam(
         "ForStmt",
     ]:
         raise ValueError("XOR band selected order changed")
-    band_row = _declaration(loop_body[4], "row")
+    band_row = ast_declaration(loop_body[4], "row")
     band_init = ast_children(band_row)
     if len(band_init) != 1:
         raise ValueError("XOR band selected row changed")
     band_args = _selected(band_init[0], source)
-    band_locals = {}
+    band_locals: dict[str, str] = {}
     for statement in loop_body[1:3]:
         band_locals.update(
-            {str(x.get("name")): str(x.get("id")) for x in _kind(statement, "DeclStmt")}
+            {
+                str(x.get("name")): str(x.get("id"))
+                for x in ast_kind(statement, "DeclStmt")
+            }
         )
-    length = _declaration(loop_body[0], "length")
-    inlet = _declaration(selected_statements[0], "inlet")
+    length = ast_declaration(loop_body[0], "length")
+    inlet = ast_declaration(selected_statements[0], "inlet")
     if not (
-        _member(ast_children(inlet)[0], "incoming", "out", band_ids["out"])
-        and _ref(band_args[0], "left", band_locals.get("left", ""))
-        and _ref(band_args[1], "right", band_locals.get("right", ""))
-        and _ref(band_args[2], "length", str(length["id"]))
+        ast_member(ast_children(inlet)[0], "incoming", "out", band_ids["out"])
+        and ast_ref(band_args[0], "left", band_locals.get("left", ""))
+        and ast_ref(band_args[1], "right", band_locals.get("right", ""))
+        and ast_ref(band_args[2], "length", str(length["id"]))
         and _this_field(band_args[3], multiplier_field, is_const=True)
-        and _ref(band_args[4], "inlet", str(inlet["id"]))
+        and ast_ref(band_args[4], "inlet", str(inlet["id"]))
     ):
         raise ValueError("XOR band selected arguments changed")
     update = loop_body[5]
-    operands = _kind(update, "BinaryOperator")
+    operands = ast_kind(update, "BinaryOperator")
     if (
         update.get("opcode") != "="
         or len(operands) != 2
-        or not _ref(operands[0], "inlet", str(inlet["id"]))
-        or not _member(operands[1], "outlet", "row", str(band_row["id"]))
+        or not ast_ref(operands[0], "inlet", str(inlet["id"]))
+        or not ast_member(operands[1], "outlet", "row", str(band_row["id"]))
     ):
         raise ValueError("XOR band carry update changed")
     check_no_macro(loop_body[4])

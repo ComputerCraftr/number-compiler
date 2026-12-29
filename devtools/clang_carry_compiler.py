@@ -437,6 +437,8 @@ def select_xor_query_namespace(
     namespace_range = namespace.get("range")
     if not isinstance(namespace_loc, dict) or not isinstance(namespace_range, dict):
         raise ValueError("missing XOR namespace location")
+    namespace_loc = cast(dict[str, Any], namespace_loc)
+    namespace_range = cast(dict[str, Any], namespace_range)
     source_file = namespace_loc.get("file")
     begin = namespace_range.get("begin", {}).get("offset")
     end = namespace_range.get("end", {}).get("offset")
@@ -454,6 +456,8 @@ def select_xor_query_namespace(
         span = node.get("range")
         if not isinstance(loc, dict) or not isinstance(span, dict):
             raise ValueError("missing XOR declaration source location")
+        loc = cast(dict[str, Any], loc)
+        span = cast(dict[str, Any], span)
         offset = loc.get("offset")
         start = span.get("begin", {}).get("offset")
         stop = span.get("end", {}).get("offset")
@@ -467,9 +471,19 @@ def select_xor_query_namespace(
             raise ValueError("XOR declaration outside namespace source range")
         node["loc"] = {**loc, "file": source_file}
 
-    children = [node for node in namespace.get("inner", []) if isinstance(node, dict)]
+    def declarations(parent: dict[str, Any]) -> list[dict[str, Any]]:
+        nodes: object = parent.get("inner")
+        if not isinstance(nodes, list):
+            raise ValueError("missing XOR declaration children")
+        return [
+            cast(dict[str, Any], node)
+            for node in cast(list[object], nodes)
+            if isinstance(node, dict)
+        ]
+
+    children = declarations(namespace)
     source = pick(children, "CXXRecordDecl", "Source")
-    methods = [node for node in source.get("inner", []) if isinstance(node, dict)]
+    methods = declarations(source)
     result = {
         name: pick(children, "VarDecl", name)
         for name in (

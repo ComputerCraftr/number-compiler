@@ -236,7 +236,7 @@ def verify_xor_binding_capture(
     }
     if set(seam_fields) != required_seam:
         raise ValueError("missing or unexpected XOR seam functions")
-    seam_ast = {}
+    seam_ast: dict[str, dict[str, Any]] = {}
     for name, node in seam_fields.items():
         if not isinstance(node, dict):
             raise ValueError("invalid XOR seam function")
