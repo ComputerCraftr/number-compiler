@@ -543,55 +543,6 @@ static optional<dense::RawDigits> select_macro(const string &seed,
 // The centered action uses the reflected coordinate. Its right-zero inlet
 // is the complete finite physical halo, and reversal restores the raw wave
 // before the residual physical gates and ordinary normalization.
-static void finish_dense_fringe(dense::RawDigits &raw, Readout request,
-                                Stats &st, u64 &peak_digit_bytes) {
-    const auto [multiplier, ticks] = request;
-    const int base = decimal_radix / multiplier;
-    if ((ticks % 4) >= 2) {
-        dense::RawDigits next(raw.size(), 0);
-        peak_digit_bytes =
-            max(peak_digit_bytes,
-                static_cast<u64>(raw.capacity()) + next.capacity());
-#ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
-        ++dispatch_test_fringe_buffers;
-#endif
-        int previous = 0;
-        for (size_t position = 0; position < raw.size(); ++position) {
-            const int left_digit = position >= 2 ? raw[position - 2] : 0;
-            const int center_digit = position >= 1 ? raw[position - 1] : 0;
-            const int right_digit = raw[position];
-            const int value = relative_cell(multiplier, base, left_digit,
-                                            center_digit, right_digit);
-            next[position] = static_cast<uint8_t>(
-                (ticks % 2) != 0
-                    ? (multiplier * (value % base)) + (previous / base)
-                    : value);
-            previous = value;
-        }
-        st.fringe_gates += static_cast<u64>(raw.size()) * 2;
-        if ((ticks % 2) != 0) {
-            st.fringe_gates += static_cast<u64>(raw.size());
-        }
-        raw.swap(next);
-    } else if ((ticks % 2) != 0) {
-        dense::RawDigits next(raw.size(), 0);
-        peak_digit_bytes =
-            max(peak_digit_bytes,
-                static_cast<u64>(raw.capacity()) + next.capacity());
-#ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
-        ++dispatch_test_fringe_buffers;
-#endif
-        for (size_t position = 0; position < raw.size(); ++position) {
-            const int digit = raw[position];
-            const int previous = position >= 1 ? raw[position - 1] : 0;
-            next[position] = static_cast<uint8_t>(
-                (multiplier * (digit % base)) + (previous / base));
-        }
-        st.fringe_gates += static_cast<u64>(raw.size());
-        raw.swap(next);
-    }
-}
-
 static string dense_wave(const string &seed, int multiplier, I ticks,
                          Stats &st) {
     const auto begin = Clock::now();
@@ -686,7 +637,51 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
     }
     raw.resize(seed.size() + physical_ticks, 0);
     peak_digit_bytes = max(peak_digit_bytes, static_cast<u64>(raw.capacity()));
-    finish_dense_fringe(raw, {multiplier, ticks}, st, peak_digit_bytes);
+    constexpr int physical_radix = 10;
+    const int base = physical_radix / multiplier;
+    if ((ticks % 4) >= 2) {
+        dense::RawDigits next(raw.size(), 0);
+        peak_digit_bytes =
+            max(peak_digit_bytes,
+                static_cast<u64>(raw.capacity()) + next.capacity());
+#ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
+        ++dispatch_test_fringe_buffers;
+#endif
+        int previous = 0;
+        for (size_t position = 0; position < raw.size(); ++position) {
+            const int left_digit = position >= 2 ? raw[position - 2] : 0;
+            const int center_digit = position >= 1 ? raw[position - 1] : 0;
+            const int right_digit = raw[position];
+            const int value = relative_cell(multiplier, base, left_digit,
+                                            center_digit, right_digit);
+            next[position] = static_cast<uint8_t>(
+                (ticks % 2) != 0
+                    ? (multiplier * (value % base)) + (previous / base)
+                    : value);
+            previous = value;
+        }
+        st.fringe_gates += static_cast<u64>(raw.size()) * 2;
+        if ((ticks % 2) != 0) {
+            st.fringe_gates += static_cast<u64>(raw.size());
+        }
+        raw.swap(next);
+    } else if ((ticks % 2) != 0) {
+        dense::RawDigits next(raw.size(), 0);
+        peak_digit_bytes =
+            max(peak_digit_bytes,
+                static_cast<u64>(raw.capacity()) + next.capacity());
+#ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
+        ++dispatch_test_fringe_buffers;
+#endif
+        for (size_t position = 0; position < raw.size(); ++position) {
+            const int digit = raw[position];
+            const int previous = position >= 1 ? raw[position - 1] : 0;
+            next[position] = static_cast<uint8_t>(
+                (multiplier * (digit % base)) + (previous / base));
+        }
+        st.fringe_gates += static_cast<u64>(raw.size());
+        raw.swap(next);
+    }
 #ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
     dispatch_test_final_encodes = 1;
 #endif

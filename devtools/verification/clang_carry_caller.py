@@ -143,12 +143,32 @@ def check_dense_wave(tree: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("unexpected dense-wave signature")
     statements = ast_children(children[-1])
     matches = [i for i, statement in enumerate(statements) if _remainder_two(statement)]
-    if len(matches) != 1 or matches[0] == 0:
+    if len(matches) != 1 or matches[0] < 2:
         raise ValueError("missing unique remainder-two branch")
     index = matches[0]
-    base = statements[index - 1]
-    if _declaration(base, "base", "const int") != ("/", "10", "multiplier"):
+    radix, base = statements[index - 2 : index]
+    if _declaration(radix, "physical_radix", "const int") != "10":
+        raise ValueError("wrong decimal radix")
+    literal = ast_children(radix)[0]
+    literal_id = literal.get("id")
+    if (
+        literal.get("constexpr") is not True
+        or not isinstance(literal_id, str)
+        or not literal_id
+        or ast_children(literal)[0].get("kind") != "IntegerLiteral"
+    ):
+        raise ValueError("expected literal decimal radix")
+    if _declaration(base, "base", "const int") != ("/", "physical_radix", "multiplier"):
         raise ValueError("wrong radix quotient")
+    quotient = ast_children(ast_children(base)[0])[0]
+    numerator = ast_children(quotient)[0]
+    if numerator.get("kind") == "ImplicitCastExpr":
+        numerator = ast_children(numerator)[0]
+    if (
+        numerator.get("kind") != "DeclRefExpr"
+        or numerator.get("referencedDecl", {}).get("id") != literal_id
+    ):
+        raise ValueError("wrong decimal radix binding")
     branch = statements[index]
     parts = ast_children(branch)
     if len(parts) < 2 or parts[1].get("kind") != "CompoundStmt":
@@ -224,7 +244,10 @@ def check_dense_wave(tree: dict[str, Any]) -> dict[str, Any]:
         "kind": "FunctionDecl",
         "name": "dense_wave",
         "loc": tree["loc"],
-        "inner": [*children[:4], {"kind": "CompoundStmt", "inner": [base, branch]}],
+        "inner": [
+            *children[:4],
+            {"kind": "CompoundStmt", "inner": [radix, base, branch]},
+        ],
     }
     check_no_macro(fragment)
     return fragment

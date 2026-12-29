@@ -24,6 +24,15 @@ def dense_wave_ast() -> dict[str, Any]:
 def test_dense_wave_remainder_two_shape_rejects_changed_caller() -> None:
     fragment = check_dense_wave(dense_wave_ast())
     assert check_dense_wave(fragment) == fragment
+    for key, replacement in (("id", "other"), ("constexpr", False), ("value", "11")):
+        altered = copy.deepcopy(fragment)
+        variable = altered["inner"][-1]["inner"][0]["inner"][0]
+        if key == "value":
+            variable["inner"][0][key] = replacement
+        else:
+            variable[key] = replacement
+        with pytest.raises(ValueError, match="radix"):
+            check_dense_wave(altered)
     root = fragment["inner"][-1]["inner"][-1]
     for key, expected in (("phase", "4"), ("padding", "2")):
         changed = copy.deepcopy(fragment)
