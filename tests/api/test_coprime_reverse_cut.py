@@ -174,7 +174,7 @@ def test_all_coprime_pairs_find_bounded_literal_two_coefficient_source(
                     packet = json.loads(captured.out)
                     info = packet["info"]["arithmetic.continued-fraction"]
                     value = _literal(source, radix, multiplier, 12)
-                    expected = []
+                    expected: list[int] = []
                     for _ in range(2):
                         coefficient = value.numerator // value.denominator
                         expected.append(coefficient)
