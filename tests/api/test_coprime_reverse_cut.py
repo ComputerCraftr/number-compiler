@@ -244,3 +244,20 @@ def test_early_phase_charges_period_and_keeps_integer_boundary_side(
     assert (info["preperiod"], info["period_length"], info["phase"]) == (1, 2, 1)
     assert info["first_width"] == 0 and info["first_side"] == "below"
     assert info["coefficients"] == [1] and info["endpoint_side"] == "upper"
+
+
+def test_finite_cut_admits_exact_fitting_state_at_cap(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    args = _args("1", 3, 2, 1)
+    args += ["--continued-fraction-cut-mode", "finite", "--max-state-bits", "64"]
+    args[args.index("--nth") + 1] = "41"
+    assert main(args, shared_cache=False) == 0
+    packet = json.loads(capsys.readouterr().out)
+    info = packet["info"]["arithmetic.continued-fraction"]
+    assert packet["index"] == info["ticks"] == 41
+    assert info["coefficients"] == [2_598_158_746_562_209_066]
+    assert info["complete"]
+    args[args.index("--nth") + 1] = "42"
+    assert main(args, shared_cache=False) == 2
+    assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"

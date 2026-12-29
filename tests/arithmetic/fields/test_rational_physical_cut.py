@@ -1,6 +1,7 @@
 """Transient, inverse phase and acquisition bounds for finite rational cuts."""
 
 from fractions import Fraction
+from math import gcd
 
 import pytest
 
@@ -99,3 +100,57 @@ def test_budget_refusal_precedes_denominator_split(
     )
     assert calls == [(6, 10)]
     assert (result.preperiod, result.tail_denominator) == (1, 3)
+
+
+def test_marked_exact_reverse_admits_fitting_state_and_refuses_next(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_MARKED_NATIVE", raising=False)
+    meter = HWorkMeter(10**15)
+    result = physical.rational_physical_cut(
+        Fraction(1), 3, 2, 1, meter, max_state_bits=64, ticks=41
+    )
+    assert result.value == Fraction(7_794_476_239_686_627_200, 3)
+    assert result.value.numerator.bit_length() == 63
+    assert result.work_used == meter.used > 0
+    exhausted = HWorkMeter(10**15)
+    with pytest.raises(BudgetExhausted, match="marked reversal"):
+        physical.rational_physical_cut(
+            Fraction(1), 3, 2, 1, exhausted, max_state_bits=64, ticks=42
+        )
+    assert exhausted.used > meter.used
+
+
+def test_marked_reversed_intermediate_is_bounded_before_product() -> None:
+    from number_compiler.arithmetic.fields.radix_scale import marked_action
+
+    # The source 12 fits four bits but its two-digit reversal 21 does not.
+    with pytest.raises(BudgetExhausted, match="radix value"):
+        marked_action(12, 10, 2, 1, 4, 1, lambda _amount: None)
+
+
+@pytest.mark.parametrize(
+    ("radix", "multiplier"),
+    [
+        (radix, multiplier)
+        for radix in range(3, 17)
+        for multiplier in range(2, radix)
+        if gcd(radix, multiplier) == 1
+    ],
+)
+def test_marked_exact_boundary_for_each_coprime_geometry(
+    radix: int, multiplier: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from number_compiler.arithmetic.fields.radix_scale import marked_action
+
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_MARKED_NATIVE", raising=False)
+    # The fixed three-digit word 101 is its own reversal in every radix.
+    source = radix**2 + 1
+    expected = multiplier * source
+    bits = expected.bit_length()
+    value, scale, source_width, _, _ = marked_action(
+        source, radix, multiplier, 1, bits, 1, lambda _amount: None
+    )
+    assert (value, scale, source_width) == (expected, radix, 2)
+    with pytest.raises(BudgetExhausted):
+        marked_action(source, radix, multiplier, 1, bits - 1, 1, lambda _amount: None)

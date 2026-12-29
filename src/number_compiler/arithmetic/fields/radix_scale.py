@@ -86,13 +86,21 @@ def _marked_step(
     """Measure the integer part before reversing the entire marked word."""
     whole = value // scale
     width = radix_width(whole, radix) if whole else 0
+    places = width + cut
+    if places * radix.bit_length() <= bits:
+        reversed_value = reverse_fixed(value, radix, places)
+    else:
+        # Near the state cap, check the exact fixed-width value as it is
+        # assembled. Leading zero positions remain part of the word.
+        reversed_value = bounded_radix_value(
+            reversed(digits_lsd(value, radix, places)), radix, bits
+        )
     expected = scale_product(
         multiplier,
-        reverse_fixed(value, radix, width + cut),
+        reversed_value,
         bits,
         label="marked reversal",
     )
-    places = width + cut
     if (
         proposal is not None
         and value.bit_length() <= 63
@@ -153,8 +161,6 @@ def marked_action(
         if remaining < ticks - 1:
             size = max(value.bit_length(), scale.bit_length()) + radix.bit_length() + 1
             charge(8 * (size + 1) ** 3 + ticks.bit_length() ** 2)
-            if size > bits:
-                raise BudgetExhausted("marked reversal exceeds state budget")
         value, _ = _marked_step(
             value, radix, multiplier, cut, scale, bits, charge, proposal
         )
