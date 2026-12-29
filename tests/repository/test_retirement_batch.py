@@ -106,7 +106,10 @@ def test_interrupted_batch_cannot_change_historical_review(
     def references(_targets: set[Path]) -> set[Path]:
         return set()
 
-    monkeypatch.setattr(batch, "paths_in_use", lambda *_a, **_kw: ())
+    def inactive(_scope: Path, *, held_directory: tuple[int, Path]) -> tuple[str, ...]:
+        return ()
+
+    monkeypatch.setattr(batch, "paths_in_use", inactive)
     receipt = tmp_path / "review.json"
     plan = batch.retire(root, receipt, select, [group], references)
     unlink = os.unlink
@@ -207,8 +210,28 @@ def test_report_historical_authority_is_exact_and_not_live(
         return hashlib.sha256(p.read_bytes()).hexdigest()
 
     reviewed = {old.name: digest(old)}
-    monkeypatch.setattr(reports, "git", lambda _root, *_args: "b" * 40)
-    monkeypatch.setattr(reports, "paths_in_use", lambda _path: ())
+
+    def fake_git(_root: Path, *_args: str) -> str:
+        return "b" * 40
+
+    def inactive(_path: Path) -> tuple[str, ...]:
+        return ()
+
+    def active(_path: Path) -> tuple[str, ...]:
+        return ("unit.json",)
+
+    monkeypatch.setattr(reports, "git", fake_git)
+    monkeypatch.setattr(reports, "paths_in_use", inactive)
+    invalid_inputs: tuple[object, ...] = ({3: "a" * 64}, {"prior.json": 3}, [])
+    for invalid in invalid_inputs:
+        with pytest.raises(ValueError, match="historical receipt entr"):
+            reports.historical_reference_authority(
+                repo,
+                invalid,
+                timeout,
+                digest(timeout / "manifest.json"),
+                digest(timeout / "unit.json"),
+            )
     authority = reports.historical_reference_authority(
         repo,
         reviewed,
@@ -229,7 +252,7 @@ def test_report_historical_authority_is_exact_and_not_live(
     alias = evidence / "alias"
     alias.symlink_to(lane)
     assert reports.report_references(repo, {report}, intent, authority) == {report}
-    monkeypatch.setattr(reports, "paths_in_use", lambda _path: ("unit.json",))
+    monkeypatch.setattr(reports, "paths_in_use", active)
     with pytest.raises(ValueError, match="active process"):
         reports.historical_reference_authority(
             repo,
@@ -238,7 +261,7 @@ def test_report_historical_authority_is_exact_and_not_live(
             digest(timeout / "manifest.json"),
             digest(timeout / "unit.json"),
         )
-    monkeypatch.setattr(reports, "paths_in_use", lambda _path: ())
+    monkeypatch.setattr(reports, "paths_in_use", inactive)
     step["cleanup_confirmed"] = False
     (timeout / "unit.json").write_text(json.dumps(step))
     with pytest.raises(ValueError, match="not an inactive"):

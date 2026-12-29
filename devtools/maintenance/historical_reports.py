@@ -13,6 +13,10 @@ from typing import Any, cast
 
 from devtools.checks.test_run_evidence import file_sha256
 from devtools.maintenance.process_usage import paths_in_use
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_dictionary,
+    string_keyed_mapping,
+)
 
 
 def checked(path: Path) -> os.stat_result:
@@ -75,7 +79,7 @@ def git(root: Path, *args: str) -> str:
 
 def historical_reference_authority(
     repository: Path,
-    receipts: dict[str, str],
+    receipts: object,
     timeout_dir: Path,
     manifest_sha: str,
     step_sha: str,
@@ -87,6 +91,8 @@ def historical_reference_authority(
         raise ValueError("invalid historical review identity")
     evidence = repository.with_name("number-compiler-local-evidence")
     allowed: dict[Path, str] = {}
+    if not is_object_dictionary(receipts):
+        raise ValueError("invalid historical receipt entries")
     for name, digest in receipts.items():
         if (
             not isinstance(name, str)
@@ -122,9 +128,9 @@ def historical_reference_authority(
     result = historical_record(step, step_sha)
     if record is None or result is None:
         raise ValueError("reviewed timeout records changed")
-    source = record.get("git_source_before")
+    source = string_keyed_mapping(record.get("git_source_before"))
     if (
-        not isinstance(source, dict)
+        source is None
         or source.get("git_dirty") is not False
         or source != record.get("git_source_after")
         or record.get("git_identity_unchanged") is not True
