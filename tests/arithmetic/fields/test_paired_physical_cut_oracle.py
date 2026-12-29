@@ -7,21 +7,7 @@ import pytest
 from number_compiler.arithmetic.fields.backward_radix import (
     paired_rational_physical_cut,
 )
-
-
-def _literal_cut(source: Fraction, base: int, multiplier: int, cut: int) -> Fraction:
-    whole = source.numerator // source.denominator
-    whole_width = 0
-    while whole:
-        whole //= base
-        whole_width += 1
-    value = source.numerator * base**cut // source.denominator
-    reflected = 0
-    for _ in range(whole_width + cut):
-        value, digit = divmod(value, base)
-        reflected = base * reflected + digit
-    assert value == 0
-    return Fraction(multiplier * reflected, base**cut)
+from tests.support.radix_physical_cut import literal_physical_cut
 
 
 def _whole_width(value: Fraction, base: int) -> int:
@@ -59,7 +45,7 @@ def test_physical_first_cut_matches_exact_fixed_width_reversal(
             max_state_bits=4096,
             max_work=10**12,
         )
-        expected = _literal_cut(source, base, 3, cut)
+        expected = literal_physical_cut(source, base, 3, cut)
         assert result.first_value == expected
         assert result.first_width == _whole_width(expected, base)
         assert result.phase == cut % len(limits)

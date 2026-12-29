@@ -224,9 +224,12 @@ class FamilySpec:
     matrix: MatrixCapability | None = None
     scalar_value: AdapterBinding | None = None
     palindrome_search: bool = False
+    supports_scalar_terms: bool = True
     views: tuple[ViewSpec, ...] = ()
 
     def __post_init__(self) -> None:
+        if type(self.supports_scalar_terms) is not bool:
+            raise TypeError("scalar-term capability must be boolean")
         if type(self.views) is not tuple or any(
             type(view) is not ViewSpec for view in self.views
         ):

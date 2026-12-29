@@ -83,6 +83,7 @@ def coprime_cut_spec() -> FamilySpec:
             "observe_noop",
         ),
         description="Finite two-tick physical rational cut only; arbitrary terms are not admitted.",
+        supports_scalar_terms=False,
         term_observation=ObservationValueBinding(InformationOptions),
         observer_options=(*PHYSICAL_CF_OPTIONS, MULTIPLY_SEED),
     )

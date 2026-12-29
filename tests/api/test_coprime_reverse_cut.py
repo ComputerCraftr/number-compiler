@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pytest
 
 from number_compiler.api.cli import main
+from tests.support.radix_physical_cut import literal_physical_cut
 
 
 def _args(seed: str, radix: int, multiplier: int, cut: int = 12) -> list[str]:
@@ -37,20 +38,15 @@ def _args(seed: str, radix: int, multiplier: int, cut: int = 12) -> list[str]:
 
 
 def _literal(source: Fraction, radix: int, multiplier: int, cut: int) -> Fraction:
-    integer = source.numerator // source.denominator
-    width = 0
-    while integer:
-        integer //= radix
-        width += 1
-    digits = source.numerator * radix**cut // source.denominator
-    reverse = 0
-    for _ in range(width + cut):
-        digits, digit = divmod(digits, radix)
-        reverse = radix * reverse + digit
-    first = multiplier * reverse
+    first = literal_physical_cut(source, radix, multiplier, cut)
+    # The source owner admits only an integer-bearing first cut.
+    assert first >= 1
+    integer = first * radix**cut
+    assert integer.denominator == 1
+    digits = integer.numerator
     second = 0
-    while first:
-        first, digit = divmod(first, radix)
+    while digits:
+        digits, digit = divmod(digits, radix)
         second = radix * second + digit
     return Fraction(multiplier * second, radix**cut)
 
@@ -149,3 +145,49 @@ def test_coprime_geometry_admits_exact_bounded_pair_set() -> None:
                 with pytest.raises(ValueError, match="coprime"):
                     CoprimeRadix(radix, multiplier)
     assert count == 64
+
+
+def test_all_coprime_pairs_find_bounded_literal_two_coefficient_source(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from math import gcd
+
+    checked = 0
+    for radix in range(3, 17):
+        for multiplier in range(2, radix):
+            if gcd(radix, multiplier) != 1:
+                continue
+            found = False
+            # This fixed search is over source rationals, not orbit states.
+            # A successful CLI response supplies the source/width admission.
+            for denominator in range(2, 33):
+                if gcd(radix, denominator) != 1:
+                    continue
+                for numerator in range(1, min(denominator, 9)):
+                    source = Fraction(numerator, denominator)
+                    args = _args(str(source), radix, multiplier)
+                    args[args.index("--continued-fraction-coefficients") + 1] = "2"
+                    status = main(args, shared_cache=False)
+                    captured = capsys.readouterr()
+                    if status != 0:
+                        continue
+                    packet = json.loads(captured.out)
+                    info = packet["info"]["arithmetic.continued-fraction"]
+                    value = _literal(source, radix, multiplier, 12)
+                    expected = []
+                    for _ in range(2):
+                        coefficient = value.numerator // value.denominator
+                        expected.append(coefficient)
+                        remainder = value - coefficient
+                        assert remainder != 0
+                        value = 1 / remainder
+                    assert info["complete"] and info["coefficients"] == expected
+                    assert (info["radix"], info["multiplier"]) == (radix, multiplier)
+                    assert info["work_used"] > 0
+                    found = True
+                    break
+                if found:
+                    break
+            assert found, (radix, multiplier)
+            checked += 1
+    assert checked == 64

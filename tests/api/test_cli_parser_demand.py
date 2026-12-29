@@ -61,6 +61,11 @@ def test_parser_rejects_unknown_demanded_family() -> None:
 
 
 def test_registry_declarations_reject_forged_internal_ids() -> None:
+    from dataclasses import replace
+    from typing import cast
+
+    with pytest.raises(TypeError, match="scalar-term capability"):
+        replace(CAPABILITIES[FamilyId.PRIME], supports_scalar_terms=cast(bool, "yes"))
     capability = FamilyCapability(IndexUnit.ITERATIONS, (), ())
     object.__setattr__(capability, "unit", "iterations")
     with pytest.raises(TypeError, match="IndexUnit"):

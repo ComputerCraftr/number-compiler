@@ -38,7 +38,12 @@ def family_options(family: FamilyId) -> list[str]:
     )
 
 
-@pytest.mark.parametrize("family", CAPABILITIES)
+@pytest.mark.parametrize(
+    "family",
+    tuple(
+        family for family, spec in CAPABILITIES.items() if spec.supports_scalar_terms
+    ),
+)
 @pytest.mark.parametrize("exponent", (0, 1, 4))
 def test_compact_selector_is_an_exact_family_integer(
     family: FamilyId, exponent: int
@@ -61,7 +66,12 @@ def test_compact_selector_is_an_exact_family_integer(
     assert request.max_index_bits == 1_000_000
 
 
-@pytest.mark.parametrize("family", CAPABILITIES)
+@pytest.mark.parametrize(
+    "family",
+    tuple(
+        family for family, spec in CAPABILITIES.items() if spec.supports_scalar_terms
+    ),
+)
 def test_compact_value_and_info_match_explicit_index(
     family: FamilyId,
     capsys: pytest.CaptureFixture[str],
@@ -390,7 +400,12 @@ def test_index_budget_covers_explicit_event_coordinates() -> None:
         )
 
 
-@pytest.mark.parametrize("family", CAPABILITIES)
+@pytest.mark.parametrize(
+    "family",
+    tuple(
+        family for family, spec in CAPABILITIES.items() if spec.supports_scalar_terms
+    ),
+)
 def test_compact_information_only_never_renders(
     family: FamilyId,
     monkeypatch: pytest.MonkeyPatch,
