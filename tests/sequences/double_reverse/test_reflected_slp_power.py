@@ -125,6 +125,7 @@ def test_single_tick_streams_source_without_repeated_interval_discovery(
             full_value: Callable[[int, bool], int],
             compose: Callable[[int, int], int],
             repeat: Callable[[int, int], int],
+            on_visit: Callable[[], None] | None = None,
         ) -> int:
             if source is arena and node == root:
                 raise AssertionError("source interval discovery was repeated")
@@ -138,6 +139,7 @@ def test_single_tick_streams_source_without_repeated_interval_discovery(
                 full_value=full_value,
                 compose=compose,
                 repeat=repeat,
+                on_visit=on_visit,
             )
 
         monkeypatch.setattr(temporal_cone, "fold_slp_interval", checked)
@@ -207,10 +209,16 @@ def test_normalization_skips_zero_repetitions(
     arena = LedgerSLPArena(ledger, "reflected-zeros", "grammar")
     visits = 0
 
-    def counted(cells: LedgerSLPArena, root: int, position: int) -> int:
+    def counted(
+        cells: LedgerSLPArena,
+        root: int,
+        position: int,
+        *,
+        on_visit: Callable[[], None] | None = None,
+    ) -> int:
         nonlocal visits
         visits += 1
-        return symbol_at(cells, root, position)
+        return symbol_at(cells, root, position, on_visit=on_visit)
 
     try:
         zeros = arena.repeat(arena.terminal(0), 1_000_000)
