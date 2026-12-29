@@ -10,7 +10,9 @@ from tests.support.assertions import assert_json_budget_refusal
 from tests.support.radix_physical_cut import coprime_geometries, literal_sqrt2_cut
 
 
-def _args(radicand: int, radix: int, multiplier: int, cut: int = 8) -> list[str]:
+def _args(
+    radicand: int, radix: int, multiplier: int, cut: int = 8, *, coefficients: int = 2
+) -> list[str]:
     return [
         "coprime-reverse-cut",
         "--seed",
@@ -29,7 +31,7 @@ def _args(radicand: int, radix: int, multiplier: int, cut: int = 8) -> list[str]
         "--continued-fraction-source-digits",
         str(cut),
         "--continued-fraction-coefficients",
-        "2",
+        str(coefficients),
         "--continued-fraction-max-work",
         "1000000000",
         "--format",
@@ -155,19 +157,27 @@ def test_marked_finite_real_cut_matches_enclosed_literal(
 def test_marked_zero_root_matches_finite_zero(
     ticks: int, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    observed: list[tuple[list[int], bool, int, int, str]] = []
     for seed, mode in (("sqrt(0)", "marked"), ("0", "finite")):
-        args = _args(0, 5, 2, 5)
+        args = _args(0, 5, 2, 5, coefficients=1)
         args[args.index("--seed") + 1] = seed
         args[args.index("--nth") + 1] = str(ticks)
-        args[args.index("--continued-fraction-coefficients") + 1] = "1"
         args += ["--continued-fraction-cut-mode", mode]
         assert main(args, shared_cache=False) == 0
         packet = json.loads(capsys.readouterr().out)
         info = packet["info"]["arithmetic.continued-fraction"]
         assert packet["index"] == info["ticks"] == ticks
-        assert info["coefficients"] == [0] and info["complete"]
-        assert (info["source_width"], info["first_width"]) == (0, 0)
-        assert info["endpoint_side"] == "exact" and info["work_used"] > 0
+        assert info["work_used"] > 0
+        observed.append(
+            (
+                info["coefficients"],
+                info["complete"],
+                info["source_width"],
+                info["first_width"],
+                info["endpoint_side"],
+            )
+        )
+    assert observed == [([0], True, 0, 0, "exact")] * 2
 
 
 def test_zero_root_preserves_admission_and_budget_guards(
@@ -183,8 +193,12 @@ def test_zero_root_preserves_admission_and_budget_guards(
     marked[marked.index("--continued-fraction-max-work") + 1] = "0"
     assert main(marked, shared_cache=False) == 2
     assert_json_budget_refusal(capsys)
-    marked[marked.index("--continued-fraction-coefficients") + 1] = "0"
-    assert main(marked, shared_cache=False) == 0
+    empty = _args(0, 5, 2, 5, coefficients=0) + [
+        "--continued-fraction-cut-mode",
+        "marked",
+    ]
+    empty[empty.index("--continued-fraction-max-work") + 1] = "0"
+    assert main(empty, shared_cache=False) == 0
     info = json.loads(capsys.readouterr().out)["info"]["arithmetic.continued-fraction"]
     assert info["work_used"] == info["source_digits"] == 0
     assert info["source_width"] is None and info["first_width"] is None

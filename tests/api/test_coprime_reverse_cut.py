@@ -14,7 +14,9 @@ from tests.support.radix_physical_cut import (
 )
 
 
-def _args(seed: str, radix: int, multiplier: int, cut: int = 12) -> list[str]:
+def _args(
+    seed: str, radix: int, multiplier: int, cut: int = 12, *, coefficients: int = 1
+) -> list[str]:
     return [
         "coprime-reverse-cut",
         "--seed",
@@ -31,7 +33,7 @@ def _args(seed: str, radix: int, multiplier: int, cut: int = 12) -> list[str]:
         "--continued-fraction-source-digits",
         str(cut),
         "--continued-fraction-coefficients",
-        "1",
+        str(coefficients),
         "--continued-fraction-physical-cut",
         str(cut),
         "--continued-fraction-max-work",
@@ -158,8 +160,7 @@ def test_coprime_period_four_cut(
     seed = Fraction(1, radix**2 + 1)
     value, width, expected = literal_period_four_cut(radix, multiplier)
     assert value == _literal(seed, radix, multiplier, 8)
-    args = _args(str(seed), radix, multiplier, 8)
-    args[args.index("--continued-fraction-coefficients") + 1] = "2"
+    args = _args(str(seed), radix, multiplier, 8, coefficients=2)
     assert main(args, shared_cache=False) == 0
     info = json.loads(capsys.readouterr().out)["info"]["arithmetic.continued-fraction"]
     assert info["complete"] and info["coefficients"] == expected
@@ -187,9 +188,8 @@ def test_terminating_phase_at_final_source_digit_matches_finite(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     for mode in ("phase", "finite"):
-        args = _args("1/100", 10, 3, 2)
+        args = _args("1/100", 10, 3, 2, coefficients=2)
         args += ["--continued-fraction-cut-mode", mode]
-        args[args.index("--continued-fraction-coefficients") + 1] = "2"
         assert main(args, shared_cache=False) == 0
         packet = json.loads(capsys.readouterr().out)
         info = packet["info"]["arithmetic.continued-fraction"]
@@ -210,9 +210,8 @@ def test_terminating_phase_exact_transient_for_all_coprime_geometries(
     second = literal_physical_cut(first, radix, multiplier, 2)
     assert first == Fraction(multiplier, radix)
     assert second == Fraction(multiplier**2, radix**2)
-    args = _args(str(source), radix, multiplier, 2)
+    args = _args(str(source), radix, multiplier, 2, coefficients=2)
     args += ["--continued-fraction-cut-mode", "phase"]
-    args[args.index("--continued-fraction-coefficients") + 1] = "2"
     assert main(args, shared_cache=False) == 0
     info = json.loads(capsys.readouterr().out)["info"]["arithmetic.continued-fraction"]
     assert info["coefficients"] == [0, radix**2 // multiplier**2]

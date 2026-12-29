@@ -153,6 +153,15 @@ def _source_field(node: dict[str, Any], source_id: str, name: str) -> bool:
     )
 
 
+def _selected_declarations(statements: list[dict[str, Any]]) -> dict[str, str]:
+    """Bind the selected operands to their local declaration identities."""
+    return {
+        str(node.get("name")): str(node.get("id"))
+        for statement in statements
+        for node in ast_kind(statement, "DeclStmt")
+    }
+
+
 def _selected(node: dict[str, Any], source: bytes) -> list[dict[str, Any]]:
     node = ast_strip(node)
     children = ast_kind(node, "CallExpr")
@@ -573,14 +582,7 @@ def verify_xor_seam(
     if len(init) != 1:
         raise ValueError("XOR selected row initializer changed")
     args = _selected(init[0], source)
-    local: dict[str, str] = {}
-    for declaration in nonzero[1:3]:
-        local.update(
-            {
-                str(x.get("name")): str(x.get("id"))
-                for x in ast_kind(declaration, "DeclStmt")
-            }
-        )
+    local = _selected_declarations(nonzero[1:3])
     if not (
         ast_ref(args[0], "left", local.get("left", ""))
         and ast_ref(args[1], "right", local.get("right", ""))
@@ -776,14 +778,7 @@ def verify_xor_seam(
     if len(band_init) != 1:
         raise ValueError("XOR band selected row changed")
     band_args = _selected(band_init[0], source)
-    band_locals: dict[str, str] = {}
-    for statement in loop_body[1:3]:
-        band_locals.update(
-            {
-                str(x.get("name")): str(x.get("id"))
-                for x in ast_kind(statement, "DeclStmt")
-            }
-        )
+    band_locals = _selected_declarations(loop_body[1:3])
     length = ast_declaration(loop_body[0], "length")
     inlet = ast_declaration(selected_statements[0], "inlet")
     if not (
