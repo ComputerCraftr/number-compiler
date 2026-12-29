@@ -48,8 +48,8 @@ class QuadraticCutCFSource:
         if isinstance(self.radicand, int):
             require_integer(self.radicand, "quadratic radicand", 1)
         elif isinstance(self.radicand, Fraction):
-            if self.radicand <= 0:
-                raise ValueError("marked radicand must be positive")
+            if self.radicand < 0:
+                raise ValueError("marked radicand must be nonnegative")
         else:
             source_bits(self.radicand)
         require_integer(self.radix, "radix", 2, 16)

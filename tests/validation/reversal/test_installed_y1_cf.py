@@ -189,3 +189,10 @@ def test_installed_finite_marked_tick_matrix(mode: Literal["native", "pure"]) ->
     run_installed_wheel_fixture(
         fixture, mode, "tick-matrix", input_text=json.dumps(cases)
     )
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_marked_zero_root(mode: Literal["native", "pure"]) -> None:
+    fixture = Path(__file__).with_name("installed_y1_cf_fixture.py")
+    run_installed_wheel_fixture(fixture, mode, "marked-zero-root")

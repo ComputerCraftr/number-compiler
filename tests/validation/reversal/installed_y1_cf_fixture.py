@@ -409,6 +409,31 @@ def check_tick_matrix() -> None:
     assert 0 < info["work_used"] <= 10**7
 
 
+def check_marked_zero_root() -> None:
+    for ticks in (1, 3, 4):
+        for seed, mode in (("sqrt(0)", "marked"), ("0", "finite")):
+            status, packet = run_physical(
+                seed,
+                5,
+                10**9,
+                "coprime-reverse-cut",
+                (5, 2),
+                1,
+                cut_mode=mode,
+                ticks=ticks,
+                max_steps=ticks,
+            )
+            info = packet["info"]["arithmetic.continued-fraction"]
+            assert status == 0 and packet["index"] == info["ticks"] == ticks
+            assert info["coefficients"] == [0] and info["complete"]
+            assert (info["source_width"], info["first_width"]) == (0, 0)
+            assert info["endpoint_side"] == "exact" and info["work_used"] > 0
+    status, packet = run_physical(
+        "sqrt(0)", 5, 0, "coprime-reverse-cut", (5, 2), 1, cut_mode="marked"
+    )
+    assert status == 2 and packet["status"] == "budget_exhausted"
+
+
 def main_fixture() -> None:
     status8, p8 = run(8, 9)
     status9, p9 = run(9, 9)
@@ -548,6 +573,8 @@ if __name__ == "__main__":
         check_rational_phase_matrix()
     elif sys.argv[2:] == ["tick-matrix"]:
         check_tick_matrix()
+    elif sys.argv[2:] == ["marked-zero-root"]:
+        check_marked_zero_root()
     elif sys.argv[2:] == ["marked-real-matrix"]:
         check_marked_real_matrix()
     elif not sys.argv[2:]:

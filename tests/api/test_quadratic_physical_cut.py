@@ -149,3 +149,42 @@ def test_marked_finite_real_cut_matches_enclosed_literal(
     assert info["endpoint_side"] == "exact"
     if kind == "integer-root":
         assert first_width == 0
+
+
+@pytest.mark.parametrize("ticks", (1, 3, 4))
+def test_marked_zero_root_matches_finite_zero(
+    ticks: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for seed, mode in (("sqrt(0)", "marked"), ("0", "finite")):
+        args = _args(0, 5, 2, 5)
+        args[args.index("--seed") + 1] = seed
+        args[args.index("--nth") + 1] = str(ticks)
+        args[args.index("--continued-fraction-coefficients") + 1] = "1"
+        args += ["--continued-fraction-cut-mode", mode]
+        assert main(args, shared_cache=False) == 0
+        packet = json.loads(capsys.readouterr().out)
+        info = packet["info"]["arithmetic.continued-fraction"]
+        assert packet["index"] == info["ticks"] == ticks
+        assert info["coefficients"] == [0] and info["complete"]
+        assert (info["source_width"], info["first_width"]) == (0, 0)
+        assert info["endpoint_side"] == "exact" and info["work_used"] > 0
+
+
+def test_zero_root_preserves_admission_and_budget_guards(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    legacy = _args(0, 5, 2, 5)
+    assert main(legacy, shared_cache=False) == 2
+    capsys.readouterr()
+    negative = _args(-1, 5, 2, 5) + ["--continued-fraction-cut-mode", "marked"]
+    assert main(negative, shared_cache=False) == 2
+    capsys.readouterr()
+    marked = _args(0, 5, 2, 5) + ["--continued-fraction-cut-mode", "marked"]
+    marked[marked.index("--continued-fraction-max-work") + 1] = "0"
+    assert main(marked, shared_cache=False) == 2
+    assert_json_budget_refusal(capsys)
+    marked[marked.index("--continued-fraction-coefficients") + 1] = "0"
+    assert main(marked, shared_cache=False) == 0
+    info = json.loads(capsys.readouterr().out)["info"]["arithmetic.continued-fraction"]
+    assert info["work_used"] == info["source_digits"] == 0
+    assert info["source_width"] is None and info["first_width"] is None

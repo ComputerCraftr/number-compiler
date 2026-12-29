@@ -115,10 +115,11 @@ class RationalCutCFRequest:
                 or self.source.degree != 2
                 or type(self.source.radicand) is not Fraction
                 or (self.mode != "marked" and self.source.radicand.denominator != 1)
-                or self.source.radicand <= 0
+                or self.source.radicand < 0
+                or (self.mode != "marked" and self.source.radicand == 0)
             ):
                 raise ValueError(
-                    "marked cut requires the square root of a positive rational"
+                    "marked cut requires the square root of a nonnegative rational"
                     if self.mode == "marked"
                     else "physical CF cut requires a positive integer square root"
                 )
