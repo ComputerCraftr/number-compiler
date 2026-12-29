@@ -45,6 +45,13 @@ checked the actual main range, pinned tooling checkout and scoped tests
 covered 405 focused checks and 18,736 aggregate tests. Hosted source
 checks do not certify wheels or Isabelle sessions.
 
+## Shared Python quality presets — 2026-12-28
+
+The shared Python presets were integrated in `76ed5eb2d`; `39836fba1` was
+then the qualified range tip. This records the Python configuration cutover,
+not native preset parity: the C/C++ preset migration still needs its own
+coverage and qualification.
+
 ## Established results
 
 A historical retirement result is non-acceptance evidence. Preserve designated

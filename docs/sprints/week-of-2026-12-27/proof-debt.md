@@ -25,6 +25,23 @@ brackets (`f1d7c4248`, `8a06d6dc5`). The [rail ledger](../../proved-to-productio
 continues to distinguish checked finite RUP and entry/return facts from
 physical phase-cover closure.
 
+## Mechanical formatting and proof methods — 2026-12-28
+
+The 69-file formatting change (`6b7bd48e6`) preserved native Isabelle token
+and command spans. Its scoped qualification covered 62 owners and 87 theory
+reports; hosted source checks passed. The separate 28-file method change
+(`45e9cef8c`) was tactic checked across 23 owners, with hosted checks green.
+The formatting equivalence is not a fresh kernel build for every source, and
+other proof and literal debt remains.
+
+## Quantified Comma walk — 2026-12-28
+
+The competing-walk rejection was derived from the source cycle and its
+quantified successor premises were discharged (`1950c256a` through
+`bada99923`). Three scoped kernel checks completed with zero findings. This
+does not retire the still-tracked `round_witness.ML` or establish a broader
+Comma production closure.
+
 ## Established results
 
 These theorems hold under their stated source, phase, crop and budget premises.
