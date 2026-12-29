@@ -201,25 +201,6 @@ proof -
       comma_round_germ_literal[OF result phase exponent admitted]])
 qed
 
-text \<open>A canonical weighted round carries its all-exponent occurrence
-certificate by construction. A consumer that has proved the round-germ
-equation can derive this field rather than separately publish a raw witness.\<close>
-
-lemma comma_round_germ_occurrence_certificate:
-  assumes result: "comma_round_germ r source = (G,t,event)"
-  shows "comma_occurrence_certificate r G"
-proof (unfold comma_occurrence_certificate_def, intro allI impI)
-  fix p
-  assume phase: "r mod 924 = p mod 924"
-    and admitted: "comma_round_admitted (germ_source G)"
-  have source: "germ_source G = source"
-    by (rule comma_round_germ_source[OF result])
-  have valid: "comma_round_admitted source"
-    using admitted source by simp
-  show "comma_weighted_germ_source_refines p r G"
-    by (rule comma_round_germ_refines[OF phase valid result])
-qed
-
 text \<open>This projection folds the already source-issued sector descriptor.
 The sector count is a control count, not a physical duration. In particular,
 the crossing edge is excluded from the legacy control prefix.\<close>

@@ -604,6 +604,21 @@ definition comma_occurrence_certificate :: "nat \<Rightarrow> comma_weighted_ger
     r mod 924=p mod 924 \<longrightarrow> comma_round_admitted (germ_source G) \<longrightarrow>
       comma_weighted_germ_source_refines p r G)"
 
+lemma comma_round_germ_occurrence_certificate:
+  assumes result: "comma_round_germ r source = (G,t,event)"
+  shows "comma_occurrence_certificate r G"
+proof (unfold comma_occurrence_certificate_def, intro allI impI)
+  fix p
+  assume phase: "r mod 924 = p mod 924"
+    and admitted: "comma_round_admitted (germ_source G)"
+  have source: "germ_source G = source"
+    by (rule comma_round_germ_source[OF result])
+  have valid: "comma_round_admitted source"
+    using admitted source by simp
+  show "comma_weighted_germ_source_refines p r G"
+    by (rule comma_round_germ_refines[OF phase valid result])
+qed
+
 lemma comma_sector_occurrence_certificate:
   "comma_occurrence_certificate r (comma_sector_weighted_germ r source)"
   unfolding comma_occurrence_certificate_def
@@ -796,6 +811,7 @@ ML \<open>
       comma_weighted_germ_frontier_then comma_weighted_germ_frontier_stop
       comma_terminal_ordinary_frontier comma_terminal_fork_stop
       comma_terminal_landmine_stop comma_terminal_power_stop
+      comma_round_germ_occurrence_certificate
       comma_sector_occurrence_certificate comma_terminal_occurrence_certificate
       comma_occurrence_certificate_then comma_round_observation_control
       comma_observation_sector comma_observation_link_then comma_observation_ordinary
