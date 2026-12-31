@@ -200,3 +200,25 @@ def test_help_describes_both_marked_tick_ranges() -> None:
     help_text = " ".join(stdout.getvalue().split())
     assert "complement_reflected ticks 0..2" in help_text
     assert "zero_padded ticks 0..3" in help_text
+
+
+def test_reverse_add_clock_precedes_rational_source_work() -> None:
+    args = ["reverse-add", "--seed", "sqrt(1/36)", "--nth", "1", "--base", "8"]
+    with patch.object(
+        cli_requests,
+        "normalize_reverse_add_source",
+        side_effect=AssertionError("unfunded rational source normalization"),
+    ):
+        for mode in ([], ["--backward-source", "inverse_residue"]):
+            status, output = _run([*args, *mode, "--max-steps", "0"])
+            assert status == 2 and "--max-steps" in output
+    for base in ("8", "10"):
+        # 1/6 has a transient and a nonzero repeating tail in both bases.
+        funded = [*args[:-1], base, "--max-steps", "1"]
+        expected = _run([*funded, "--backward-source", "inverse_residue"])
+        assert expected[0] == 0
+        with patch.object(
+            cli_requests, "bounded_index", wraps=cli_requests.bounded_index
+        ) as parse:
+            assert _run(funded) == expected
+            assert parse.call_count == 1

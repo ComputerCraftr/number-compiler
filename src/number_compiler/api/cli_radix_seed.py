@@ -44,23 +44,29 @@ def admit_marked_tick(
     parse_index: Callable[[str, int], int],
 ) -> int | None:
     """Reject unsupported marked-source clocks before sizing a digit window."""
-    if (
-        family is FamilyId.REVERSE_ADD
-        and getattr(args, "backward_source", None) is not None
-    ):
+    if family is FamilyId.REVERSE_ADD:
+        mode = getattr(args, "backward_source", None)
+        if mode is None and (
+            args.nth is None or args.seed is None or type(args.seed) is int
+        ):
+            return None
         from number_compiler.arithmetic.contracts.backward_source import BackwardSource
         from number_compiler.resources.budget_exhausted import BudgetExhausted
 
         if args.nth is None or args.seed is None:
             raise ValueError("--backward-source requires --nth and --seed")
-        args.backward_source = BackwardSource(args.backward_source)
+        if mode is not None:
+            args.backward_source = BackwardSource(mode)
         tick = parse_index(
             args.nth, require_integer(args.max_index_bits, "--max-index-bits", 1)
         )
         require_integer(tick, "--nth", 0)
         if tick > require_integer(args.max_steps, "--max-steps", 0):
             raise BudgetExhausted("marked source tick exceeds --max-steps")
-        if args.backward_source is not BackwardSource.INVERSE_RESIDUE:
+        if (
+            mode is not None
+            and args.backward_source is not BackwardSource.INVERSE_RESIDUE
+        ):
             require_integer(args.base, "marked binary --base", 2, 2)
             limit = 3 if args.backward_source is BackwardSource.ZERO_PADDED else 2
             require_integer(tick, "marked binary --nth", 0, limit)
