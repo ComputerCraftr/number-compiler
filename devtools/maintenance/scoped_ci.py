@@ -323,6 +323,9 @@ def plan(
                 "tests/repository/test_scoped_ci.py",
             )
         )
+    policy_tests = "tests/repository/test_pyright_policy.py"
+    if _changed(root, base, tip, "devtools/checks/pyright_policy.py", policy_tests):
+        selectors.extend(("--select", policy_tests))
     if proofs:
         commands.append(
             (

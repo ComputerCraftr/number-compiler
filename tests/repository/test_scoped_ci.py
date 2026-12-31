@@ -23,6 +23,7 @@ def _repo(root: Path) -> tuple[str, str]:
     base = _git(root, "rev-parse", "HEAD")
     for name in (
         "devtools/ leading.py",
+        "devtools/checks/pyright_policy.py",
         "docs/a.md",
         "src/a.py",
         "proofs/isabelle/A.thy",
@@ -85,6 +86,7 @@ def test_plan_matches_scoped_commands_and_refuses_failed_prerequisite(
         "tests/repository/test_quality_failfast.py",
         "tests/repository/test_isabelle_format_snapshot.py",
         "tests/repository/test_scoped_ci.py",
+        "tests/repository/test_pyright_policy.py",
         "tests/repository/test_isabelle_proof_index.py",
     ):
         assert name in unit
