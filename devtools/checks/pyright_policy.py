@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import importlib.metadata
 import json
-import math
 import os
 import re
 import shutil
@@ -204,56 +203,15 @@ def diagnostics_are_clean(payload: object) -> bool:
 def validate_pyright_output(
     payload: object, *, expected_version: str, expected_root_count: int
 ) -> tuple[Mapping[str, object] | None, str | None]:
-    """Validate the exact Pyright output contract and its analyzed-root count."""
-    if type(expected_root_count) is not int or expected_root_count < 1:
-        return None, "Pyright batch root count must be a positive integer"
-    result = string_keyed_mapping(payload)
-    if result is None:
-        return None, "Pyright output must be a JSON object"
-    version_value = result.get("version")
-    if type(version_value) is not str or version_value != expected_version:
-        return None, "Pyright output version does not match the pinned executable"
-    summary = string_keyed_mapping(result.get("summary"))
-    if summary is None:
-        return None, "Pyright output summary must be a JSON object"
-    files_analyzed = summary.get("filesAnalyzed")
-    if type(files_analyzed) is not int or files_analyzed != expected_root_count:
-        return (
-            None,
-            "Pyright analyzed a different number of roots than the batch contains",
+    """Preserve the cooperative runner's summary/error contract."""
+    from verified_tooling.quality.pyright_runtime import validate_report
+
+    try:
+        summary = validate_report(
+            payload,
+            expected_version=expected_version,
+            expected_root_count=expected_root_count,
         )
-    count_fields = {
-        "error": "errorCount",
-        "warning": "warningCount",
-        "information": "informationCount",
-    }
-    counts: dict[str, int] = {}
-    for count_severity, field in count_fields.items():
-        count = summary.get(field)
-        if type(count) is not int or count < 0:
-            return None, f"Pyright summary field {field} must be a nonnegative integer"
-        counts[count_severity] = count
-    elapsed = summary.get("timeInSec")
-    if type(elapsed) is int:
-        if elapsed < 0:
-            return None, "Pyright summary timeInSec must be a nonnegative number"
-    elif type(elapsed) is float:
-        if not math.isfinite(elapsed) or elapsed < 0:
-            return None, "Pyright summary timeInSec must be a nonnegative number"
-    else:
-        return None, "Pyright summary timeInSec must be a nonnegative number"
-    diagnostics = result.get("generalDiagnostics")
-    if not is_object_list(diagnostics):
-        return None, "Pyright generalDiagnostics must be a JSON array"
-    observed = dict.fromkeys(count_fields, 0)
-    for diagnostic in diagnostics:
-        diagnostic_data = string_keyed_mapping(diagnostic)
-        if diagnostic_data is None:
-            return None, "Pyright diagnostic entry must be a JSON object"
-        diagnostic_severity = diagnostic_data.get("severity")
-        if type(diagnostic_severity) is not str or diagnostic_severity not in observed:
-            return None, "Pyright diagnostic has an unsupported severity"
-        observed[diagnostic_severity] += 1
-    if observed != counts:
-        return None, "Pyright summary diagnostic counts do not match its rows"
+    except ValueError as error:
+        return None, str(error)
     return summary, None

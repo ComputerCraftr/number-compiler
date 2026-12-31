@@ -177,6 +177,7 @@ def _pyright_payload(
     warnings: int = 0,
     information: int = 0,
     diagnostics: list[dict[str, object]] | None = None,
+    elapsed: float = 0.25,
 ) -> dict[str, object]:
     rows = diagnostics or []
     return {
@@ -187,7 +188,7 @@ def _pyright_payload(
             "errorCount": errors,
             "warningCount": warnings,
             "informationCount": information,
-            "timeInSec": 0.25,
+            "timeInSec": elapsed,
         },
     }
 
@@ -208,6 +209,11 @@ def test_pyright_output_requires_complete_root_and_summary_counts() -> None:
         (_pyright_payload(errors=-1), 2),
         (_pyright_payload(errors=True), 2),
         (_pyright_payload(errors=1), 2),
+        (_pyright_payload(warnings=1), 2),
+        (_pyright_payload(information=1), 2),
+        (_pyright_payload(elapsed=-1), 2),
+        (_pyright_payload(elapsed=float("inf")), 2),
+        (_pyright_payload(elapsed=float("nan")), 2),
     ):
         summary, error = validate_pyright_output(
             invalid, expected_version="1.1.414", expected_root_count=roots
@@ -222,10 +228,13 @@ def test_pyright_output_requires_complete_root_and_summary_counts() -> None:
     assert error is not None
 
 
-def test_pyright_findings_are_complete_but_not_clean() -> None:
+@pytest.mark.parametrize("severity", ("error", "warning", "information"))
+def test_pyright_findings_are_complete_but_not_clean(severity: str) -> None:
     payload = _pyright_payload(
-        errors=1,
-        diagnostics=[{"severity": "error", "message": "finding"}],
+        errors=int(severity == "error"),
+        warnings=int(severity == "warning"),
+        information=int(severity == "information"),
+        diagnostics=[{"severity": severity, "message": "finding"}],
     )
     summary, error = validate_pyright_output(
         payload, expected_version="1.1.414", expected_root_count=2
