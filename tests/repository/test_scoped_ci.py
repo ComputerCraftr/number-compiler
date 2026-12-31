@@ -26,6 +26,7 @@ def _repo(root: Path) -> tuple[str, str]:
         "devtools/checks/pyright_policy.py",
         "docs/a.md",
         "src/a.py",
+        "src/number_compiler/arithmetic/fields/backward_radix.py",
         "proofs/isabelle/A.thy",
     ):
         path = root / name
@@ -83,6 +84,7 @@ def test_plan_matches_scoped_commands_and_refuses_failed_prerequisite(
         "tests/repository/test_strong_components.py",
         "tests/repository/test_docs_index.py",
         "tests/api/test_marked_tick_admission.py",
+        "tests/api/test_coprime_reverse_cut.py",
         "tests/repository/test_quality_failfast.py",
         "tests/repository/test_isabelle_format_snapshot.py",
         "tests/repository/test_scoped_ci.py",

@@ -323,6 +323,15 @@ def plan(
                 "tests/repository/test_scoped_ci.py",
             )
         )
+    cut_tests = "tests/api/test_coprime_reverse_cut.py"
+    if _changed(
+        root,
+        base,
+        tip,
+        "src/number_compiler/arithmetic/fields/backward_radix.py",
+        cut_tests,
+    ):
+        selectors.extend(("--select", cut_tests))
     policy_tests = "tests/repository/test_pyright_policy.py"
     if _changed(root, base, tip, "devtools/checks/pyright_policy.py", policy_tests):
         selectors.extend(("--select", policy_tests))

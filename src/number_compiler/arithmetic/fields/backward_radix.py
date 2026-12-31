@@ -266,6 +266,7 @@ def paired_rational_radix_source(
     max_state_bits: int,
     max_work: int,
     eventual: bool = False,
+    physical_cut: int | None = None,
 ) -> PairedRationalRadixSource:
     """Issue a rational period and its source-linked LSF stream.
 
@@ -290,16 +291,21 @@ def paired_rational_radix_source(
         raise BudgetExhausted("paired radix work cap exceeded")
     if type(eventual) is not bool:
         raise TypeError("eventual selection must be boolean")
+    if physical_cut is not None:
+        require_integer(physical_cut, "paired radix physical cut", 1)
     whole = source.numerator // source.denominator
     if not eventual and (
         source.denominator == 1 or gcd(source.denominator, radix) != 1
     ):
         raise ValueError("paired radix source requires a pure nonzero period")
-    prefix, preperiod, denominator, boundary = radix_prefix_tail(
-        source, radix, max_period
-    )
+    limit = max_period if physical_cut is None else min(physical_cut, max_period)
+    prefix, preperiod, denominator, boundary = radix_prefix_tail(source, radix, limit)
     if preperiod > max_period:
         raise BudgetExhausted("paired radix source period exceeds cap")
+    # A phase needs the complete transient. Residue precision alone is
+    # independent of that boundary for standalone source requests.
+    if physical_cut is not None and physical_cut < preperiod:
+        raise ValueError("cut must cover the preperiod")
     remainder = boundary
     period: list[int] = []
     period_value = 0
@@ -410,13 +416,12 @@ def paired_rational_physical_cut(
         max_state_bits=max_state_bits,
         max_work=max_work - cut_work,
         eventual=eventual,
+        physical_cut=cut,
     )
     period = issued.period
     # Once the transient is past, each omitted whole period cancels
     # between the rotated limit and the signed correction. The issuer
     # has already verified a complete return within max_period.
-    if eventual and cut < issued.preperiod:
-        raise ValueError("cut must cover the preperiod")
     phase = (cut - issued.preperiod) % len(period)
     rotated = tuple(reversed(period[:phase])) + tuple(reversed(period[phase:]))
     phase_digits = 0

@@ -288,3 +288,30 @@ def test_phase_reservation_preserves_remainder_bound_and_source_cap(
     assert main(args, shared_cache=False) == 0
     info = json.loads(capsys.readouterr().out)["info"]["arithmetic.continued-fraction"]
     assert info == {**expected, "source_digits": 512}
+
+
+def test_phase_refuses_short_transient_before_tail_work(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # 1/28 has two transient decimal digits and a six-digit period. The
+    # period reservation must not extend a one-digit physical cut.
+    args = _args("1/28", 10, 3, 1)
+    args[args.index("--continued-fraction-source-digits") + 1] = "8"
+    with patch(
+        "number_compiler.arithmetic.fields.backward_radix.forward_radix_residue",
+        side_effect=AssertionError("unusable phase acquired its residue"),
+    ):
+        assert (
+            main([*args, "--continued-fraction-cut-mode", "phase"], shared_cache=False)
+            == 2
+        )
+        assert "cut must cover the preperiod" in capsys.readouterr().err
+    assert (
+        main(
+            [*_args("1/28", 10, 3, 1), "--continued-fraction-cut-mode", "finite"],
+            shared_cache=False,
+        )
+        == 0
+    )
+    info = json.loads(capsys.readouterr().out)["info"]["arithmetic.continued-fraction"]
+    assert info["coefficients"] == [0]
