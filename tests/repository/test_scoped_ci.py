@@ -3,6 +3,7 @@
 import subprocess
 from pathlib import Path
 from typing import cast
+from unittest.mock import Mock
 
 import pytest
 
@@ -255,9 +256,9 @@ def test_scoped_plan_rejects_partial_success(
         identity,
         ("ruff", "check", "--show-files", "--", "./a.py", "./b.py"),
     )
-    monkeypatch.setattr(scoped_ci, "plan", lambda *args: (step,))
-    monkeypatch.setattr(scoped_ci, "checkout_identity", lambda *args: None)
-    monkeypatch.setattr(scoped_ci, "_guard", lambda *args: 0)
+    monkeypatch.setattr(scoped_ci, "plan", Mock(return_value=(step,)))
+    monkeypatch.setattr(scoped_ci, "checkout_identity", Mock(return_value=None))
+    monkeypatch.setattr(scoped_ci, "_guard", Mock(return_value=0))
     (tmp_path / "inventory.log").write_text(str(tmp_path / "a.py") + "\n")
     with pytest.raises(ValueError, match="coverage mismatch"):
         scoped_ci.run_plan(
