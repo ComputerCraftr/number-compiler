@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from itertools import pairwise
+from pathlib import Path
 from random import Random
-from sys import argv
+from sys import argv, prefix
 
+import number_compiler
 from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
 from number_compiler.kernels import periodic_quotient_tile_kernel
 from number_compiler.resources.ledger import ResourceLedger
@@ -79,4 +81,15 @@ def check(arguments: Sequence[str]) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(check(argv[1:]))
+    if not __debug__ or argv[1] not in ("pure", "native"):
+        raise ValueError("expected assertions and an explicit wheel mode")
+    if (
+        not Path(number_compiler.__file__)
+        .resolve()
+        .is_relative_to(Path(prefix).resolve())
+    ):
+        raise ValueError("expected package from the installed environment")
+    status = check(argv[1:])
+    if status == 0:
+        print(f"passed {argv[1]} periodic tile")
+    raise SystemExit(status)

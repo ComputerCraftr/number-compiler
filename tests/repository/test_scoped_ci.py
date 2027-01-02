@@ -270,3 +270,27 @@ def test_scoped_plan_rejects_partial_success(
             identity,
             (tmp_path, tmp_path, tmp_path),
         )
+
+
+def test_wheel_matrix_requires_real_guest_and_all_native_hosts() -> None:
+    from devtools.maintenance.platform_wheels import ROWS
+    from verified_tooling.git_support.workflow_preflight import workflow_document
+
+    workflow = Path(__file__).resolve().parents[2] / ".github/workflows/scoped.yml"
+    jobs = cast(
+        dict[str, dict[str, object]], workflow_document(workflow.read_bytes())["jobs"]
+    )
+    job = jobs["wheels"]
+    strategy = cast(dict[str, object], job["strategy"])
+    assert strategy == {"fail-fast": False, "matrix": {"include": ROWS}}
+    assert job["runs-on"] == "${{ matrix.runner }}"
+    assert {row["os"] for row in ROWS} == {"linux", "macos", "windows", "freebsd"}
+    (guest,) = (row for row in ROWS if row["mode"] == "freebsd-vm")
+    assert guest["release"] == "15.1"
+    steps = cast(list[dict[str, object]], job["steps"])
+    (vm,) = (
+        step
+        for step in steps
+        if step.get("uses") == "./verified_tooling/.github/actions/freebsd"
+    )
+    assert cast(dict[str, str], vm["with"])["toolchain"] == "python-cxx"

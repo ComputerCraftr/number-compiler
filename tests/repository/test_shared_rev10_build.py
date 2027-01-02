@@ -198,3 +198,23 @@ def test_serial_build_shares_and_restores_on_link_failure(
     assert command.extensions is original
     assert len(command.compiler.calls) == 1
     assert list((tmp_path / "build-temp").iterdir()) == []
+
+
+def test_msvc_is_limited_to_portable_tile(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    command = _builder(monkeypatch, tmp_path)
+    command.compiler.compiler_type = "msvc"
+    with pytest.raises(RuntimeError, match="unsupported MSVC"):
+        command.build_extensions()
+    command.extensions = command.extensions[:1]
+    command.extensions[0].name = "number_compiler.kernels._power_quotient_tile"
+    observed: list[str] = []
+
+    def capture(builder: Builder) -> None:
+        observed.extend(builder.extensions[0].extra_compile_args)
+
+    monkeypatch.setattr(build_ext, "build_extensions", capture)
+    command.build_extensions()
+    assert "/std:c++20" in observed
+    assert "-fPIC" not in observed

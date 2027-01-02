@@ -44,3 +44,42 @@ jobs:
           python -B -m pip install --no-compile -r devtools/typing/constraints-py314-linux-x86_64.txt
       - name: Check changed Python and scoped source tests
         run: python -B -m devtools.maintenance.scoped_ci run "$BASE" "$TIP"
+
+  wheels:
+    if: github.event.deleted == false
+    name: Installed wheels (${{ matrix.os }} ${{ matrix.release }}, ${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: linux, release: host, runner: ubuntu-24.04, arch: x86_64, mode: native, python: "3.14", toolchain: gcc, lane: wheel}
+          - {os: macos, release: host, runner: macos-latest, arch: aarch64, mode: native, python: "3.14", toolchain: clang, lane: wheel}
+          - {os: windows, release: host, runner: windows-latest, arch: x86_64, mode: native, python: "3.14", toolchain: msvc, lane: wheel}
+          - {os: freebsd, release: "15.1", runner: ubuntu-latest, arch: x86_64, mode: freebsd-vm, python: "3.12", toolchain: clang, lane: wheel}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONPATH: src
+      GIT_NO_REPLACE_OBJECTS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - if: matrix.mode == 'native'
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.python }}
+      - if: matrix.mode == 'native'
+        run: python -B -m devtools.maintenance.platform_wheels ${{ matrix.os }}
+      - if: matrix.mode == 'freebsd-vm'
+        uses: ./verified_tooling/.github/actions/freebsd
+        with:
+          cache-writer-repository: ComputerCraftr/number-compiler
+          release: ${{ matrix.release }}
+          arch: ${{ matrix.arch }}
+          python: ${{ matrix.python }}
+          toolchain: python-cxx
+      - if: matrix.mode == 'freebsd-vm'
+        run: python3 -B -m devtools.maintenance.platform_wheels transfer

@@ -34,6 +34,7 @@ SOURCE_CHECKS = ScopePolicy(
         ("tests/api/", "api"),
         ("tests/support/", "support"),
         ("devtools/", "tooling"),
+        ("setup.py", "tooling"),
         ("tests/repository/", "tooling"),
         ("proofs/isabelle/", "proofs"),
         ("devtools/checks/pyright_policy.py", "pyright"),
@@ -349,6 +350,8 @@ def plan(
                 "tests/repository/test_isabelle_format_snapshot.py",
                 "--select",
                 "tests/repository/test_scoped_ci.py",
+                "--select",
+                "tests/repository/test_shared_rev10_build.py",
             )
         )
     if "pyright" in groups:

@@ -25,6 +25,21 @@ class NativeBuildExt(build_ext):
 
     def build_extensions(self) -> None:
         compiler = self.compiler
+        if compiler.compiler_type == "msvc":
+            # CPython extensions share its dynamic CRT. Keep the C initializer
+            # in C mode and let MSVC select the standard by translation unit.
+            if [ext.name for ext in self.extensions] != [
+                "number_compiler.kernels._power_quotient_tile"
+            ]:
+                raise RuntimeError("unsupported MSVC extension selection")
+            extension = self.extensions[0]
+            extension.extra_compile_args = [
+                *(extension.extra_compile_args or ()),
+                "/std:c17",
+                "/std:c++20",
+            ]
+            super().build_extensions()
+            return
         if compiler.compiler_type != "unix" or not hasattr(compiler, "compiler_so_cxx"):
             raise RuntimeError(
                 "native extensions require a separate C++ compiler driver"

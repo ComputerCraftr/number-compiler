@@ -20,10 +20,6 @@ from io import BytesIO
 from pathlib import Path
 from time import perf_counter
 
-from devtools.checks.fermat_source_exports import (
-    fermat_four_native_export,
-    fermat_tripling_native_export,
-)
 from devtools.checks.guard_output import python_argv
 from devtools.checks.installed_environment import installed_environment
 from devtools.checks.package_contracts import DEVELOPER_ROOTS
@@ -292,6 +288,11 @@ def verify_wheel(
         raise ValueError(
             "installed distribution lacks the admitted source-cycle artifact"
         )
+    from devtools.checks.fermat_source_exports import (
+        fermat_four_native_export,
+        fermat_tripling_native_export,
+    )
+
     required_fermat_assets = {
         f"number_compiler/{receipt.package_path}"
         for receipt in (fermat_four_native_export(), fermat_tripling_native_export())
