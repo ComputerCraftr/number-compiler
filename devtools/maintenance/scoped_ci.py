@@ -18,7 +18,30 @@ from typing import Protocol
 from devtools.checks.host_platform import host_platform
 from devtools.checks.process_guard import run_guarded
 from devtools.checks.validation_policy import PYTHON_COMMAND, PYTHON_MEMORY_BYTES
+from verified_tooling.ci_plan.change_scope import ScopePolicy, select
 from verified_tooling.ci_plan.plan import Identity, Step, execute
+from verified_tooling.ci_plan.platform_matrix import Platform
+from verified_tooling.quality.python_quality import verify_output_summary
+
+HOSTED = Platform("linux", "host", "3.14", "cpython", "source")
+# This declaration scopes the hosted checks only. Unknown changes run every group.
+SOURCE_CHECKS = ScopePolicy(
+    documentation=False,
+    owners=(
+        ("README.md", "docs"),
+        ("docs/", "docs"),
+        ("src/", "api"),
+        ("tests/api/", "api"),
+        ("tests/support/", "support"),
+        ("devtools/", "tooling"),
+        ("tests/repository/", "tooling"),
+        ("proofs/isabelle/", "proofs"),
+        ("devtools/checks/pyright_policy.py", "pyright"),
+        ("tests/repository/test_pyright_policy.py", "pyright"),
+    ),
+    dependencies=(("api", "support"),),
+    platforms=(HOSTED.system,),
+)
 
 
 def _git(root: Path, *args: str) -> bytes:
@@ -227,20 +250,12 @@ def plan(
     files = tuple(
         "./" + path for path in _changed(root, base, tip, "*.py", "*.pyi", added=True)
     )
-    docs = bool(_changed(root, base, tip, "docs", "README.md"))
-    api = bool(_changed(root, base, tip, "src", "tests/api"))
-    tooling = bool(
-        _changed(
-            root,
-            base,
-            tip,
-            "devtools",
-            "tests/repository",
-            "verified_tooling",
-            ".github",
-        )
+    scope = select(root, base, tip, SOURCE_CHECKS)
+    groups = (
+        {domain for _, domain in SOURCE_CHECKS.owners}
+        if scope.mode == "full"
+        else set(scope.affected)
     )
-    proofs = bool(_changed(root, base, tip, "proofs/isabelle"))
     commands: list[tuple[str, tuple[str, ...]]] = [
         (
             "toolchain",
@@ -258,6 +273,19 @@ def plan(
         mypy_config = mypy_settings(configs[1]) if configs else ()
         commands.extend(
             [
+                (
+                    "inventory",
+                    (
+                        *python,
+                        "-m",
+                        "ruff",
+                        "check",
+                        "--show-files",
+                        *ruff_config,
+                        "--",
+                        *files,
+                    ),
+                ),
                 (
                     "format",
                     (
@@ -278,7 +306,6 @@ def plan(
                 ),
             ]
         )
-    if files:
         from devtools.checks.pyright_policy import (
             MAX_PYRIGHT_BATCH_FILES,
             node_executable,
@@ -307,12 +334,13 @@ def plan(
                 )
             )
     selectors = ["--select", "tests/repository/test_strong_components.py"]
-    if docs:
+    if "docs" in groups:
         commands.append(("docs", (*python, "-m", "devtools.checks.docs_index")))
         selectors.extend(("--select", "tests/repository/test_docs_index.py"))
-    if api:
+    if "api" in groups:
         selectors.extend(("--select", "tests/api/test_marked_tick_admission.py"))
-    if tooling:
+        selectors.extend(("--select", "tests/api/test_coprime_reverse_cut.py"))
+    if "tooling" in groups:
         selectors.extend(
             (
                 "--select",
@@ -323,19 +351,9 @@ def plan(
                 "tests/repository/test_scoped_ci.py",
             )
         )
-    cut_tests = "tests/api/test_coprime_reverse_cut.py"
-    if _changed(
-        root,
-        base,
-        tip,
-        "src/number_compiler/arithmetic/fields/backward_radix.py",
-        cut_tests,
-    ):
-        selectors.extend(("--select", cut_tests))
-    policy_tests = "tests/repository/test_pyright_policy.py"
-    if _changed(root, base, tip, "devtools/checks/pyright_policy.py", policy_tests):
-        selectors.extend(("--select", policy_tests))
-    if proofs:
+    if "pyright" in groups:
+        selectors.extend(("--select", "tests/repository/test_pyright_policy.py"))
+    if "proofs" in groups:
         commands.append(
             (
                 "proof-index",
@@ -423,12 +441,12 @@ def main() -> int:
         from devtools.checks.toolchain_policy import shared_quality_configs
 
         with shared_quality_configs(root) as configs:
-            return _run_plan(
+            return run_plan(
                 root, temp, logs, options.base, options.tip, identity, configs
             )
 
 
-def _run_plan(
+def run_plan(
     root: Path,
     temp: Path,
     logs: Path,
@@ -456,7 +474,17 @@ def _run_plan(
             if status:
                 return status
             return validate_scoped_pyright(root, logs / (step.name + ".log"), step.argv)
-        return _guard(step.argv, root, logs, step.name, timeout)
+        status = _guard(step.argv, root, logs, step.name, timeout)
+        if not status and step.name in {"inventory", "format", "lint", "mypy"}:
+            paths = [
+                str(root / name) for name in step.argv[step.argv.index("--") + 1 :]
+            ]
+            verify_output_summary(
+                "types" if step.name == "mypy" else step.name,
+                (logs / (step.name + ".log")).read_text(encoding="utf-8"),
+                paths,
+            )
+        return status
 
     outcomes = execute(steps, run)
     checkout_identity(root, tip)

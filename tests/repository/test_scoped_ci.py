@@ -2,6 +2,7 @@
 
 import subprocess
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -68,6 +69,7 @@ def test_plan_matches_scoped_commands_and_refuses_failed_prerequisite(
     steps = scoped_ci.plan(tmp_path, base, tip, tmp_path, _identity(tmp_path))
     assert [step.name for step in steps] == [
         "toolchain",
+        "inventory",
         "format",
         "lint",
         "mypy",
@@ -76,7 +78,10 @@ def test_plan_matches_scoped_commands_and_refuses_failed_prerequisite(
         "proof-index",
         "unit",
     ]
-    formatting = steps[1].argv
+    formatting = steps[2].argv
+    inventory = steps[1].argv
+    assert "--show-files" in inventory
+    assert inventory[inventory.index("--") :] == formatting[formatting.index("--") :]
     assert "./devtools/ leading.py" in formatting and "./src/a.py" in formatting
     assert "./old.py" not in formatting
     unit = steps[-1].argv
@@ -100,7 +105,7 @@ def test_plan_matches_scoped_commands_and_refuses_failed_prerequisite(
         return int(name == "lint")
 
     outcomes = execute(steps, run)
-    assert executed == ["toolchain", "format", "lint"]
+    assert executed == ["toolchain", "inventory", "format", "lint"]
     assert outcomes[-1].status == "blocked"
     for invalid in ("not-a-commit", "--output=/tmp/unsafe", "0" * 40):
         with pytest.raises(ValueError, match="exact nonzero"):
@@ -192,3 +197,75 @@ def test_plan_binds_parent_owned_configs(
     assert str(configs[0]) in commands["format"] and str(configs[0]) in commands["lint"]
     assert str(configs[1]) in commands["mypy"]
     assert str(configs[2]) in commands["pyright-0001"]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "src/number_compiler/arithmetic/fields/radix_factors.py",
+        "tests/support/radix_physical_cut.py",
+        "unknown/input.py",
+    ],
+)
+def test_scoped_dependency_only_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    from devtools.checks import pyright_policy
+
+    monkeypatch.setattr(pyright_policy, "node_executable", lambda: Path("/node"))
+    _, base = _repo(tmp_path)
+    target = tmp_path / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("x = 2\n")
+    _git(tmp_path, "add", path)
+    _git(tmp_path, "commit", "-qm", "dependency")
+    tip = _git(tmp_path, "rev-parse", "HEAD")
+    steps = scoped_ci.plan(tmp_path, base, tip, tmp_path, _identity(tmp_path))
+    unit = steps[-1].argv
+    assert unit.count("tests/api/test_coprime_reverse_cut.py") == 1
+    assert ("proof-index" in {step.name for step in steps}) == path.startswith(
+        "unknown/"
+    )
+
+
+def test_hosted_runner_matches_shared_platform() -> None:
+    from verified_tooling.git_support.workflow_preflight import workflow_document
+
+    workflow = Path(__file__).resolve().parents[2] / ".github/workflows/scoped.yml"
+    jobs = cast(
+        dict[str, dict[str, object]], workflow_document(workflow.read_bytes())["jobs"]
+    )
+    row = scoped_ci.HOSTED.row()
+    job = jobs[row["lane"]]
+    assert job["runs-on"] == row["runner"]
+    steps = cast(list[dict[str, object]], job["steps"])
+    assert [
+        cast(dict[str, str], step["with"])["python-version"]
+        for step in steps
+        if str(step.get("uses")).startswith("actions/setup-python@")
+    ] == [row["python"]]
+
+
+def test_scoped_plan_rejects_partial_success(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    identity = _identity(tmp_path)
+    step = Step(
+        "inventory",
+        identity,
+        ("ruff", "check", "--show-files", "--", "./a.py", "./b.py"),
+    )
+    monkeypatch.setattr(scoped_ci, "plan", lambda *args: (step,))
+    monkeypatch.setattr(scoped_ci, "checkout_identity", lambda *args: None)
+    monkeypatch.setattr(scoped_ci, "_guard", lambda *args: 0)
+    (tmp_path / "inventory.log").write_text(str(tmp_path / "a.py") + "\n")
+    with pytest.raises(ValueError, match="coverage mismatch"):
+        scoped_ci.run_plan(
+            tmp_path,
+            tmp_path,
+            tmp_path,
+            "base",
+            "tip",
+            identity,
+            (tmp_path, tmp_path, tmp_path),
+        )
