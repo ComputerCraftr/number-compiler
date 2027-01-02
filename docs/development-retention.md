@@ -17,10 +17,10 @@ Historical summaries record what a particular run observed. Their raw artifact
 paths describe local outputs and are not downloadable evidence in this checkout.
 Historical fingerprints and reported passes do not certify a later source tree.
 
-Generate fresh evidence with canonical `devtools` commands. Comparisons may
-require a separately measured baseline. Preserve the fresh run directory
-locally while reviewing a result. Keep conclusions, limitations and source
-provenance in the reviewed summary.
+Set `evidence` to a private, writable directory outside the checkout. Use a
+fresh directory for each review and keep its plans and receipts together.
+Preserve the original run while reviewing it. Record conclusions, limitations
+and source provenance in the reviewed summary.
 
 ### Bytecode and interrupted runs
 
@@ -29,8 +29,8 @@ outside that run. The tool selects Python bytecode only when the corresponding
 source still exists and leaves run evidence and installed packages in place.
 
 ```sh
-python -m devtools.checks.run_retention RUN_NAME > /tmp/number-compiler-retention.json
-python -m devtools.checks.run_retention RUN_NAME --apply /tmp/number-compiler-retention.json
+python -m devtools.checks.run_retention RUN_NAME > "${evidence:?set an external review directory}/bytecode.json"
+python -m devtools.checks.run_retention RUN_NAME --apply "$evidence/bytecode.json"
 ```
 
 Application requires an unchanged inventory and checks running manifests.
@@ -56,7 +56,7 @@ Git commit with `python -m devtools.maintenance.artifact_retention
 missing, modified, untracked and nonregular entries, referenced paths and active
 processes. The enclosing completed run must carry matching clean before/after
 Git provenance for that commit. For explicit compact retirement, pass `--compact-source-copy results/PATH
---source-commit FULL_COMMIT --manifest /external/source-copy.json`. The tool
+--source-commit FULL_COMMIT --manifest "$evidence/source-copy.json"`. The tool
 pins the commit under `refs/retention/source/`, writes and verifies the external
 manifest, and rechecks the exact tree, references and live processes before
 removing the copy. Restore its content from the pinned commit with `git archive`;
@@ -79,11 +79,11 @@ accepted runs, missing artifacts, active processes and references block the plan
 ```sh
 python -m devtools.maintenance.installed_payload_retirement \
   --plan "$PWD/results/runs/RUN/package-pure/checks/package_release/installed/environment/lib/python3.15/site-packages/number_compiler" \
-  --receipt /outside/retirement-review.json
+  --receipt "$evidence/retirement-review.json"
 # Review source, toolchain, environment, wheel, payload and dependency hashes.
 python -m devtools.maintenance.installed_payload_retirement \
-  --apply /outside/retirement-review.json \
-  --completion /outside/retirement-complete.json
+  --apply "$evidence/retirement-review.json" \
+  --completion "$evidence/retirement-complete.json"
 ```
 
 The read-only review binds the source commit and tree, lock blobs, command and
@@ -116,8 +116,8 @@ review requires its completed environment review and completion. Start with the 
 ```sh
 python -m devtools.maintenance.installed_payload_retirement \
   --plan "$PWD/results/runs/RUN/package-native/checks/package_release/installed/environment" \
-  --prior-review /external/package-review.json --prior-completion /external/package-completion.json \
-  --receipt /external/environment-review.json
+  --prior-review "$evidence/package-review.json" --prior-completion "$evidence/package-completion.json" \
+  --receipt "$evidence/environment-review.json"
 ```
 
 The environment classifier checks generated venv scripts, recorded package
@@ -140,9 +140,9 @@ following command binds them to the historical recipe.
 ```sh
 python -m devtools.maintenance.installed_payload_retirement \
   --plan "$PWD/results/runs/RUN/package-pure/checks/package_release/number_compiler-0.60.0-py3-none-any.whl" \
-  --recovery /outside/rebuild.json --rebuilt /outside/rebuilt-py3-none-any.whl \
-  --prior-review /outside/installed-review.json --prior-completion /outside/installed-completion.json \
-  --receipt /outside/wheel-review.json
+  --recovery "$evidence/rebuild.json" --rebuilt "$evidence/rebuilt-py3-none-any.whl" \
+  --prior-review "$evidence/installed-review.json" --prior-completion "$evidence/installed-completion.json" \
+  --receipt "$evidence/wheel-review.json"
 ```
 
 The recovery report must include `dependency_artifacts`, a mapping from each
@@ -209,9 +209,9 @@ ignored `results/` without deleting anything. Save its plan and archive outside
 the checkout. Run it separately from validation and release commands.
 
 ```sh
-python -m devtools.maintenance.artifact_retention --plan /external/retention-plan.json
+python -m devtools.maintenance.artifact_retention --plan "$evidence/retention-plan.json"
 # Review every unit's keep reasons, file hashes and byte counts in the plan.
-python -m devtools.maintenance.artifact_retention --apply /external/retention-plan.json --archive /external/retired-results.tar.gz
+python -m devtools.maintenance.artifact_retention --apply "$evidence/retention-plan.json" --archive "$evidence/retired-results.tar.gz"
 ```
 
 The archive excludes current, release, Isabelle, export and certificate roots.

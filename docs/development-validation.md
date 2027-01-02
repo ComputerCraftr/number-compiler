@@ -172,12 +172,12 @@ python -m devtools.checks.release --suite serial-baseline
 
 Run standalone research probes through the same process guard from the locked
 environment. A directly launched interpreter runs outside its process tree.
-Use a fresh directory for the command log and footprint report.
+Set `probe` to the script path. Use a fresh directory for the log and report.
 
 ```bash
 evidence=$(mktemp -d)
 python -m devtools.checks.process_guard --output "$evidence/probe.log" \
-  --report "$evidence/probe.json" -- python /path/to/probe.py
+  --report "$evidence/probe.json" -- python -B "${probe:?set the probe path}"
 ```
 
 Add `--unit-only` to a selected unit run to exclude validation and exhaustive cases,

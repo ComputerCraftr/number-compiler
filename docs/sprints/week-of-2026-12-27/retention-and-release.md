@@ -32,33 +32,23 @@ without rebuilding or smoke-testing retired wheels (`3de8b8d5e`).
 
 The runner now drops confirmed empty logs and suppresses staging bytecode
 (`13921e240`). Superseded private staging requires evidence of completed
-package checks and a reference check (`29bdca97d`). The grouped environment
-pass (`0e04f3fee`) removed six inactive environments containing 21,643
-entries and accounting for 351,498,240 allocated bytes. Linked or reusable
-environments remained protected.
+package checks and a reference check (`29bdca97d`). The grouped review (`0e04f3fee`) distinguished inactive
+environments from linked or reusable installations.
 
 ## Published source checks
 
-The [first hosted push](https://github.com/ComputerCraftr/number-compiler/actions/runs/52208821512)
-checked the actual main range, pinned tooling checkout and scoped tests
-(`3e367e08c`). The separate installed qualification for `69f0750db`
-covered 405 focused checks and 18,736 aggregate tests. Hosted source
-checks do not certify wheels or Isabelle sessions.
+The hosted source gate (`3e367e08c`) verified the push boundary and pinned
+tooling. Installed-package qualification had a separate source identity.
+See the [validation guide](../../development-validation.md) for current checks.
 
 ## Shared Python quality presets — 2026-12-28
 
-The shared Python presets were integrated in `76ed5eb2d`; `39836fba1` was
-then the qualified range tip. This records the Python configuration cutover,
-not native preset parity: the C/C++ preset migration still needs its own
-coverage and qualification.
+Python configuration moved to shared strict presets in `76ed5eb2d`.
 
 ## Shared native quality checks — 2026-12-29
 
-The shared LLVM 80-column profile replaced the three local Clang
-configuration files at `b693e9350`. The scoped receipt through
-`f0b2cb5d7` binds Verified Tooling `49705fb46` to 49 translation units
-and 82 headers across 271 jobs. It records 78 source, 95 scoped and 188
-installed checks. Full release acceptance remains separate.
+The shared LLVM 80-column profile replaced local Clang configuration in
+`b693e9350`. Native checks covered translation units and headers separately.
 
 ## Established results
 
@@ -72,12 +62,10 @@ child has stopped, and a historical artifact is not a current release seal.
 
 ## Validation provenance
 
-The scoped tooling gate for `3de8b8d5e` passed 123 tests with no skips.
-The earlier recovery pilot removed both historical and staging wheels
-(4,284,416 allocated bytes each). The replay records both digests because
-the rebuilt ZIP bytes differed.
+The recovery comparison found different ZIP bytes after rebuilding a wheel.
+Both artifact digests matter when tracing the original package and its rebuild.
 
 ## Remaining work
 
-Pending cleanup and any crash-recovery change require their own exact-source
-qualification; this topic records no new release pass.
+Crash recovery and release acceptance each require evidence for the exact
+source under review.

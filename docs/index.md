@@ -9,7 +9,6 @@
   [proof-to-production boundaries](proved-to-production.md).
 - **Change or validate the project:** [development tasks](development.md),
   [formal proofs](proofs.md), and [current release gates](release-status.md).
-- **Review dated outcomes:** the [Sunday-start sprint history](#sprint-history-and-provenance).
 
 ## Current findings
 
@@ -70,8 +69,8 @@ its scope, and a route to the mathematics. [Documentation placement](development
 
 ## Sprint history and provenance
 
-Weeks run **Sunday–Saturday**, named by their Sunday start date. Each weekly
-index links to categorized implementation and validation records.
+These **Sunday–Saturday** records preserve research and implementation history.
+For current requirements, use the [release gates](release-status.md).
 
 - [December 27–January 2](sprints/week-of-2026-12-27/README.md)
 - [December 20–26](sprints/week-of-2026-12-20/README.md)

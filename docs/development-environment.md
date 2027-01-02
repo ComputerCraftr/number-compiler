@@ -60,18 +60,17 @@ The constraints file includes transitive dependencies; it is generated from a
 clean resolution of the declared extras. Other validation platforms need their
 own clean resolution. The package still supports Python 3.11 and newer, checked
 separately by installing the wheel with the minimum interpreter. The existing
-installed-distribution checker accepts `--python-executable /path/to/python3.11`
-for that smoke check; it remains subject to the normal command guard.
+installed-distribution checker accepts `--python-executable "$python311"`.
+Set `python311` to that interpreter’s path. The normal command guard applies.
 
 ### Build native extensions
 
-macOS ARM64 CPython wheel builds include the reversal, reflected C0,
-continued-fraction, and periodic quotient tile extensions by default. Use a C++20 compiler and a fresh
-build directory. On other targets these extensions are opt-in. To build a
-pure-Python wheel, set `NUMBER_COMPILER_BUILD_NATIVE_REVERSE=0`,
-`NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY=0`, and
-`NUMBER_COMPILER_BUILD_CF_CONTINUANT=0`, and
-`NUMBER_COMPILER_BUILD_NATIVE_POWER_QUOTIENT=0`, with the Collatz build flag unset.
+Use a fresh build directory and C++20. For pure Python, unset optional flags.
+On macOS ARM64 CPython, also disable the defaults with
+`NUMBER_COMPILER_BUILD_NATIVE_REVERSE=0`, `NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY=0`,
+`NUMBER_COMPILER_BUILD_CF_CONTINUANT=0` and `NUMBER_COMPILER_BUILD_NATIVE_POWER_QUOTIENT=0`.
+MSVC supports the periodic tile alone with `NUMBER_COMPILER_BUILD_NATIVE_POWER_QUOTIENT=1`.
+The following example uses a Unix compiler.
 
 ```bash
 NUMBER_COMPILER_BUILD_NATIVE_REVERSE=1 NUMBER_COMPILER_BUILD_CF_CONTINUANT=1 python -m pip wheel --no-deps .
