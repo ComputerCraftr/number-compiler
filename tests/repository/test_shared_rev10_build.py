@@ -209,12 +209,18 @@ def test_msvc_is_limited_to_portable_tile(
         command.build_extensions()
     command.extensions = command.extensions[:1]
     command.extensions[0].name = "number_compiler.kernels._power_quotient_tile"
+    command.extensions[0].sources = ["init.c", "kernel.cpp"]
     observed: list[str] = []
 
     def capture(builder: Builder) -> None:
-        observed.extend(builder.extensions[0].extra_compile_args)
+        extension = builder.extensions[0]
+        assert extension.sources == ["kernel.cpp"]
+        assert extension.extra_objects
+        observed.extend(extension.extra_compile_args)
 
     monkeypatch.setattr(build_ext, "build_extensions", capture)
     command.build_extensions()
-    assert "/std:c++20" in observed
+    assert command.compiler.calls[0]["sources"] == ["init.c"]
+    assert command.compiler.calls[0]["extra_postargs"] == ["/std:c17"]
+    assert observed == ["/std:c++20"]
     assert "-fPIC" not in observed

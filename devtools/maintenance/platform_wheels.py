@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 import tempfile
@@ -20,7 +21,7 @@ from verified_tooling.ci_plan.platform_matrix import Platform, matrix
 from verified_tooling.git_support.checkout import git_bytes
 from verified_tooling.host_lease.platforms import current_host
 from verified_tooling.process import python_process as process
-from verified_tooling.process.reporting import error
+from verified_tooling.process.reporting import error, failure_context
 
 LINKS = frozenset({"verified_tooling"})
 MARKER = "nc-wheel-source"
@@ -169,7 +170,7 @@ def check_mode(root: Path, work: Path, python: str, mode: str) -> None:
     env[EXTENSION_FLAGS[TILE]] = str(int(native))
     env["NUMBER_COMPILER_ENABLE_NATIVE_POWER_QUOTIENT"] = "1"
     wheels = work / (mode + "-wheel")
-    process.run(
+    build = process.run(
         process.python_argv(
             "isolated",
             "-m",
@@ -188,8 +189,17 @@ def check_mode(root: Path, work: Path, python: str, mode: str) -> None:
         cwd=source,
         env=env,
         timeout=120,
-        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        errors="replace",
     )
+    if build.returncode:
+        diagnostic = failure_context(
+            build.stdout, (re.compile(r"error (?:C|LNK|D)[0-9]+|fatal error:|error:"),)
+        )
+        error(f"{mode} build", diagnostic.headline or build.stdout[-1600:])
+        build.check_returncode()
     (wheel,) = wheels.glob("*.whl")
     validate_wheel_contents(wheel, source / "src", extensions=(TILE,) if native else ())
     target = work / (mode + "-installed")

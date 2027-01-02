@@ -26,19 +26,33 @@ class NativeBuildExt(build_ext):
     def build_extensions(self) -> None:
         compiler = self.compiler
         if compiler.compiler_type == "msvc":
-            # CPython extensions share its dynamic CRT. Keep the C initializer
-            # in C mode and let MSVC select the standard by translation unit.
+            # Keep CPython's shared CRT. MSVC requires different /std options
+            # for the C module initializer and the C++ arithmetic kernel.
             if [ext.name for ext in self.extensions] != [
                 "number_compiler.kernels._power_quotient_tile"
             ]:
                 raise RuntimeError("unsupported MSVC extension selection")
-            extension = self.extensions[0]
-            extension.extra_compile_args = [
-                *(extension.extra_compile_args or ()),
-                "/std:c17",
-                "/std:c++20",
-            ]
-            super().build_extensions()
+            Path(self.build_temp).mkdir(parents=True, exist_ok=True)
+            extension = copy(self.extensions[0])
+            (initializer,) = (s for s in extension.sources if s.endswith(".c"))
+            extension.sources = [s for s in extension.sources if s != initializer]
+            extension.extra_objects = compiler.compile(
+                [initializer],
+                output_dir=self.build_temp,
+                macros=extension.define_macros,
+                include_dirs=extension.include_dirs,
+                debug=self.debug,
+                depends=extension.depends,
+                extra_postargs=["/std:c17"],
+            )
+            extension.depends = [*extension.depends, initializer]
+            extension.extra_compile_args = ["/std:c++20"]
+            original = self.extensions
+            try:
+                self.extensions = [extension]
+                super().build_extensions()
+            finally:
+                self.extensions = original
             return
         if compiler.compiler_type != "unix" or not hasattr(compiler, "compiler_so_cxx"):
             raise RuntimeError(
